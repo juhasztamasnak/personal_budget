@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sqlite3
 import tempfile
+import webbrowser
 
 ROOT = Path(__file__).resolve().parent
 DATABASE = ROOT / "data" / "noctis.db"
@@ -187,6 +188,7 @@ def main():
     commands = parser.add_subparsers(dest="command")
     serve = commands.add_parser("serve")
     serve.add_argument("--port", type=int, default=DEFAULT_PORT)
+    serve.add_argument("--open-browser", action="store_true")
     migrate = commands.add_parser("import-json")
     migrate.add_argument("source", type=Path)
     commands.add_parser("backup")
@@ -201,7 +203,15 @@ def main():
             with make_server(DATABASE, getattr(args, "port", DEFAULT_PORT)) as server:
                 initialize(DATABASE)
                 read_state(DATABASE)
-                print(f"NOCTIS: http://127.0.0.1:{server.server_port}", flush=True)
+                url = f"http://127.0.0.1:{server.server_port}/"
+                print(f"NOCTIS: {url}", flush=True)
+                if getattr(args, "open_browser", False):
+                    try:
+                        opened = webbrowser.open(url)
+                    except (OSError, webbrowser.Error):
+                        opened = False
+                    if not opened:
+                        print("Nyisd meg a fenti címet a böngészőben.", flush=True)
                 server.serve_forever()
     except Conflict:
         parser.exit(1, "Az adatbázist már használták. Az import nem ír felül adatokat.\n")

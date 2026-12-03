@@ -5,8 +5,8 @@ Magyar nyelvű pénzügyi dashboard HUF-alapú tranzakciók és megtakarítások
 ## Indítás Windows alatt
 
 1. Töltsd le a repó main ágát (Code → Download ZIP), és csomagold ki egy írható mappába. Az indító Python 3.10-es vagy újabb verziót használ. Ha a Codex Windows-alkalmazás beépített Pythonja elérhető, külön telepítés nélkül is elindul.
-2. Kattints duplán a `start-noctis.bat` fájlra.
-3. Hagyd nyitva az indítóablakot, és nyisd meg a böngészőben a [NOCTIS-t](http://127.0.0.1:8001/). Leállításhoz nyomj Ctrl+C-t az indítóablakban.
+2. Kattints duplán a `start-noctis.bat` fájlra. A NOCTIS automatikusan megnyílik az alapértelmezett böngészőben.
+3. Hagyd nyitva az indítóablakot. Ha a böngésző nem nyílt meg automatikusan, nyisd meg a [NOCTIS-t](http://127.0.0.1:8001/). Leállításhoz nyomj Ctrl+C-t az indítóablakban.
 
 Első sikeres indításkor a NOCTIS a saját mappájában létrehozza a `data/noctis.db` fájlt. Ugyanabból a mappából indítva a böngésző vagy a kiszolgáló újraindítása után is ezeket az adatokat használja. A futtatáshoz nincs szükség internetre vagy Python-csomagok telepítésére. A régi, 8000-es címen megnyitott mappalista helyett az indítóablakban kiírt címet használd. Ha a 8001-es port foglalt, állítsd le a korábbi NOCTIS-példányt, vagy telepített Python esetén indítsd másik porton a `py -3 server.py serve --port 8002` paranccsal.
 
