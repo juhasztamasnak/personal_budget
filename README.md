@@ -4,11 +4,11 @@ Magyar nyelvű pénzügyi dashboard HUF-alapú tranzakciók és megtakarítások
 
 ## Indítás Windows alatt
 
-1. Telepítsd a Python 3.10-es vagy újabb verzióját. Ezután töltsd le a repó main ágát (Code → Download ZIP), és csomagold ki egy írható mappába.
+1. Töltsd le a repó main ágát (Code → Download ZIP), és csomagold ki egy írható mappába. Az indító Python 3.10-es vagy újabb verziót használ. Ha a Codex Windows-alkalmazás beépített Pythonja elérhető, külön telepítés nélkül is elindul.
 2. Kattints duplán a `start-noctis.bat` fájlra.
-3. Hagyd nyitva az indítóablakot, és nyisd meg a böngészőben a [NOCTIS-t](http://127.0.0.1:8000/). Leállításhoz nyomj Ctrl+C-t az indítóablakban.
+3. Hagyd nyitva az indítóablakot, és nyisd meg a böngészőben a [NOCTIS-t](http://127.0.0.1:8001/). Leállításhoz nyomj Ctrl+C-t az indítóablakban.
 
-Első sikeres indításkor a NOCTIS a saját mappájában létrehozza a `data/noctis.db` fájlt. Ugyanabból a mappából indítva a böngésző vagy a kiszolgáló újraindítása után is ezeket az adatokat használja. A futtatáshoz nincs szükség internetre vagy Python-csomagok telepítésére. Ha foglalt a 8000-es port, futtasd a `py -3 server.py serve --port 8001` parancsot, és nyisd meg a megjelenített címet.
+Első sikeres indításkor a NOCTIS a saját mappájában létrehozza a `data/noctis.db` fájlt. Ugyanabból a mappából indítva a böngésző vagy a kiszolgáló újraindítása után is ezeket az adatokat használja. A futtatáshoz nincs szükség internetre vagy Python-csomagok telepítésére. A régi, 8000-es címen megnyitott mappalista helyett az indítóablakban kiírt címet használd. Ha a 8001-es port foglalt, állítsd le a korábbi NOCTIS-példányt, vagy telepített Python esetén indítsd másik porton a `py -3 server.py serve --port 8002` paranccsal.
 
 ## Korábbi adatok átvitele
 

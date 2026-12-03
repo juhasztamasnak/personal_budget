@@ -10,6 +10,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent
 DATABASE = ROOT / "data" / "noctis.db"
+DEFAULT_PORT = 8001
 MAX_BYTES = 16 * 1024 * 1024
 
 
@@ -185,7 +186,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command")
     serve = commands.add_parser("serve")
-    serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--port", type=int, default=DEFAULT_PORT)
     migrate = commands.add_parser("import-json")
     migrate.add_argument("source", type=Path)
     commands.add_parser("backup")
@@ -197,7 +198,7 @@ def main():
         elif args.command == "backup":
             print(backup(DATABASE, ROOT / "backups"))
         else:
-            with make_server(DATABASE, getattr(args, "port", 8000)) as server:
+            with make_server(DATABASE, getattr(args, "port", DEFAULT_PORT)) as server:
                 initialize(DATABASE)
                 read_state(DATABASE)
                 print(f"NOCTIS: http://127.0.0.1:{server.server_port}", flush=True)
