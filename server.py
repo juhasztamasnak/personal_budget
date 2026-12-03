@@ -2,6 +2,7 @@
 import argparse
 from contextlib import closing
 from datetime import date
+from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -16,6 +17,10 @@ MAX_BYTES = 16 * 1024 * 1024
 
 
 class Conflict(Exception):
+    pass
+
+
+class RequestRejected(Exception):
     pass
 
 
@@ -63,13 +68,18 @@ def read_state(path):
     return {"revision": revision, "state": state}
 
 
+def encode_state(state):
+    validate(state)
+    payload = json.dumps(state, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":"))
+    if len(payload.encode("utf-8")) > MAX_BYTES - 64:
+        raise ValueError("A mentés túl nagy.")
+    return payload
+
+
 def save_state(path, revision, state):
     if type(revision) is not int or not 0 <= revision < 2**63 - 1:
         raise ValueError("Érvénytelen adatverzió.")
-    validate(state)
-    payload = json.dumps(state, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-    if len(payload.encode("utf-8")) > MAX_BYTES - 64:
-        raise ValueError("A mentés túl nagy.")
+    payload = encode_state(state)
     with closing(connect(path)) as db, db:
         updated = db.execute(
             "UPDATE budget SET payload = ?, revision = revision + 1 WHERE id = 1 AND revision = ?",
@@ -80,15 +90,33 @@ def save_state(path, revision, state):
     return revision + 1
 
 
+def import_legacy(path, payload):
+    digest = sha256(payload.encode("utf-8")).hexdigest()
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        previous = db.execute("SELECT digest FROM legacy_import WHERE id = 1").fetchone()
+        if previous == (digest,):
+            return False
+        updated = db.execute(
+            """UPDATE budget SET payload = ?, revision = 1
+               WHERE id = 1 AND revision = 0 AND payload = ?""",
+            (payload, '{"transactions":[],"assets":[]}'),
+        )
+        if updated.rowcount != 1 or previous is not None:
+            raise Conflict()
+        db.execute("INSERT INTO legacy_import (id, digest) VALUES (1, ?)", (digest,))
+        return True
+
+
 def import_export(path, source):
     with source.open("rb") as file:
         raw = file.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError("A JSON-export túl nagy.")
     state = json.loads(raw.decode("utf-8-sig"))
-    validate(state)
+    payload = encode_state(state)
     initialize(path)
-    save_state(path, 0, state)
+    return import_legacy(path, payload)
 
 
 def backup(path, directory):
@@ -107,6 +135,13 @@ def backup(path, directory):
         partial.unlink(missing_ok=True)
         destination.rmdir()
         raise
+
+
+def automatic_backup(path):
+    try:
+        print(f"SQLite mentés: {backup(path, ROOT / 'backups')}", flush=True)
+    except (OSError, sqlite3.Error, ValueError) as error:
+        print(f"Az automatikus mentés sikertelen: {error}", flush=True)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -145,18 +180,30 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, sqlite3.Error, ValueError):
             self.send_json(500, {"error": "A helyi adatok nem olvashatók."})
 
-    def do_PUT(self):
+    def read_body(self):
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             length = 0
         if not 0 < length <= MAX_BYTES:
             self.send_json(413, {"error": "Érvénytelen kérésméret."})
+            raise RequestRejected()
+        return self.rfile.read(length)
+
+    def do_PUT(self):
+        self.write_state("/api/state")
+
+    def do_POST(self):
+        self.write_state("/api/migrate")
+
+    def write_state(self, route):
+        try:
+            body = self.read_body()
+        except RequestRejected:
             return
-        body = self.rfile.read(length)
         if not self.allowed():
             return
-        if self.path != "/api/state":
+        if self.path != route:
             self.send_json(404, {"error": "Ismeretlen útvonal."})
             return
         if self.headers.get_content_type() != "application/json":
@@ -164,17 +211,21 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             data = json.loads(body)
-            if not isinstance(data, dict) or set(data) != {"revision", "state"}:
-                raise ValueError()
-            revision = save_state(self.server.database, data["revision"], data["state"])
+            if route == "/api/migrate":
+                imported = import_legacy(self.server.database, encode_state(data))
+                result = {"imported": imported}
+            else:
+                if not isinstance(data, dict) or set(data) != {"revision", "state"}:
+                    raise ValueError()
+                result = {"revision": save_state(self.server.database, data["revision"], data["state"])}
         except Conflict:
             self.send_json(409, {"error": "Az adatok megváltoztak. Töltsd újra az oldalt."})
         except (ValueError, RecursionError):
             self.send_json(400, {"error": "A mentés adatai érvénytelenek vagy túl nagyok."})
-        except sqlite3.Error:
+        except (sqlite3.Error, OSError):
             self.send_json(500, {"error": "A helyi mentés sikertelen."})
         else:
-            self.send_json(200, {"revision": revision})
+            self.send_json(200, result)
 
 
 def make_server(path, port):
@@ -195,14 +246,19 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "import-json":
-            import_export(DATABASE, args.source)
-            print(f"Importálva: {DATABASE}")
+            if import_export(DATABASE, args.source):
+                print(f"Importálva: {DATABASE}")
+                automatic_backup(DATABASE)
+            else:
+                print("Ezt a mentést már importáltad.")
         elif args.command == "backup":
             print(backup(DATABASE, ROOT / "backups"))
         else:
             with make_server(DATABASE, getattr(args, "port", DEFAULT_PORT)) as server:
                 initialize(DATABASE)
-                read_state(DATABASE)
+                initial_revision = read_state(DATABASE)["revision"]
+                if initial_revision:
+                    automatic_backup(DATABASE)
                 url = f"http://127.0.0.1:{server.server_port}/"
                 print(f"NOCTIS: {url}", flush=True)
                 if getattr(args, "open_browser", False):
@@ -212,7 +268,11 @@ def main():
                         opened = False
                     if not opened:
                         print("Nyisd meg a fenti címet a böngészőben.", flush=True)
-                server.serve_forever()
+                try:
+                    server.serve_forever()
+                except KeyboardInterrupt:
+                    if read_state(DATABASE)["revision"] != initial_revision:
+                        automatic_backup(DATABASE)
     except Conflict:
         parser.exit(1, "Az adatbázist már használták. Az import nem ír felül adatokat.\n")
     except (OSError, sqlite3.Error, ValueError) as error:

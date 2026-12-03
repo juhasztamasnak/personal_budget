@@ -24,12 +24,34 @@ async function load(){
     const response=await fetch('/api/state');
     if(!response.ok)throw Error();
     ({state,revision}=await response.json());
-    render();
-    locked=false;
-    status('');
   } catch {
     status('A helyi adatok nem olvashatók. Indítsd el a NOCTIS-t, majd töltsd újra az oldalt.');
+    return;
   }
+  if(revision===0){
+    try {
+      const raw=localStorage.getItem('noctis-budget-v1');
+      if(raw!==null){
+        const legacy=JSON.parse(raw);
+        if(!Array.isArray(legacy?.transactions)||!Array.isArray(legacy?.assets))throw Error();
+        if(legacy.transactions.length||legacy.assets.length){
+          const migration=await fetch('/api/migrate',{
+            method:'POST',headers:{'Content-Type':'application/json'},body:raw
+          });
+          if(!migration.ok)throw Error();
+          const refreshed=await fetch('/api/state');
+          if(!refreshed.ok)throw Error();
+          ({state,revision}=await refreshed.json());
+        }
+      }
+    } catch {
+      status('A korábbi böngészőadatok átvitele sikertelen. Az eredeti adatok megmaradtak. Töltsd újra az oldalt az újrapróbálkozáshoz.');
+      return;
+    }
+  }
+  render();
+  locked=false;
+  status('');
 }
 async function commit(next){
   if(locked||saving)return false;

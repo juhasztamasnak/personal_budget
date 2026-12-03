@@ -6,3 +6,8 @@ CREATE TABLE IF NOT EXISTS budget (
 
 INSERT OR IGNORE INTO budget (id, revision, payload)
 VALUES (1, 0, '{"transactions":[],"assets":[]}');
+
+CREATE TABLE IF NOT EXISTS legacy_import (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    digest TEXT NOT NULL
+);
