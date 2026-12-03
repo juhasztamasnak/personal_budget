@@ -1,0 +1,7 @@
+/data/
+/backups/
+*.db
+*.db-*
+*.sqlite*
+noctis-backup-*.json
+__pycache__/

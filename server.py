@@ -1,0 +1,214 @@
+"""Local NOCTIS server and database maintenance commands."""
+import argparse
+from contextlib import closing
+from datetime import date
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import sqlite3
+import tempfile
+
+ROOT = Path(__file__).resolve().parent
+DATABASE = ROOT / "data" / "noctis.db"
+MAX_BYTES = 16 * 1024 * 1024
+
+
+class Conflict(Exception):
+    pass
+
+
+def validate(state):
+    if not isinstance(state, dict) or set(state) != {"transactions", "assets"}:
+        raise ValueError("A JSON-exportból hiányzik a tranzakciók vagy megtakarítások listája.")
+    for collection, fields, minimum in (
+        ("transactions", {"id", "type", "date", "category", "description"}, 1),
+        ("assets", {"id", "name", "type", "date"}, 0),
+    ):
+        if not isinstance(state[collection], list):
+            raise ValueError("Érvénytelen lista a mentésben.")
+        ids = set()
+        for row in state[collection]:
+            if (
+                not isinstance(row, dict)
+                or not fields.issubset(row)
+                or any(not isinstance(row[key], str) or not row[key].strip() for key in fields)
+                or type(row.get("amount")) is not int
+                or not minimum <= row["amount"] <= 10**12
+                or row["id"] in ids
+                or (collection == "transactions" and row["type"] not in ("expense", "income"))
+            ):
+                raise ValueError("Érvénytelen vagy ismétlődő tétel a mentésben.")
+            if date.fromisoformat(row["date"]).isoformat() != row["date"]:
+                raise ValueError("Érvénytelen dátum a mentésben.")
+            ids.add(row["id"])
+
+
+def initialize(path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript((ROOT / "schema.sql").read_text(encoding="utf-8-sig"))
+
+
+def connect(path):
+    return sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)
+
+
+def read_state(path):
+    with closing(connect(path)) as db:
+        revision, payload = db.execute("SELECT revision, payload FROM budget WHERE id = 1").fetchone()
+    state = json.loads(payload)
+    validate(state)
+    return {"revision": revision, "state": state}
+
+
+def save_state(path, revision, state):
+    if type(revision) is not int or not 0 <= revision < 2**63 - 1:
+        raise ValueError("Érvénytelen adatverzió.")
+    validate(state)
+    payload = json.dumps(state, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    if len(payload.encode("utf-8")) > MAX_BYTES - 64:
+        raise ValueError("A mentés túl nagy.")
+    with closing(connect(path)) as db, db:
+        updated = db.execute(
+            "UPDATE budget SET payload = ?, revision = revision + 1 WHERE id = 1 AND revision = ?",
+            (payload, revision),
+        )
+        if updated.rowcount != 1:
+            raise Conflict()
+    return revision + 1
+
+
+def import_export(path, source):
+    with source.open("rb") as file:
+        raw = file.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError("A JSON-export túl nagy.")
+    state = json.loads(raw.decode("utf-8-sig"))
+    validate(state)
+    initialize(path)
+    save_state(path, 0, state)
+
+
+def backup(path, directory):
+    directory.mkdir(parents=True, exist_ok=True)
+    destination = Path(tempfile.mkdtemp(prefix="noctis-", dir=directory))
+    partial = destination / "noctis.db.partial"
+    try:
+        with closing(connect(path)) as source, closing(sqlite3.connect(partial)) as target:
+            source.backup(target)
+            if target.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                raise ValueError("A mentés ellenőrzése sikertelen.")
+        result = destination / "noctis.db"
+        partial.replace(result)
+        return result
+    except Exception:
+        partial.unlink(missing_ok=True)
+        destination.rmdir()
+        raise
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 10
+
+    def respond(self, status, body, content_type="application/json; charset=utf-8"):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_json(self, status, data):
+        self.respond(status, json.dumps(data).encode("utf-8"))
+
+    def allowed(self):
+        host = f"127.0.0.1:{self.server.server_port}"
+        if self.headers.get("Host") != host or self.headers.get("Origin") not in (None, f"http://{host}"):
+            self.send_json(403, {"error": "Tiltott eredet."})
+            return False
+        return True
+
+    def do_GET(self):
+        if not self.allowed():
+            return
+        try:
+            if self.path == "/":
+                self.respond(200, (ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+            elif self.path == "/api/state":
+                self.send_json(200, read_state(self.server.database))
+            else:
+                self.send_json(404, {"error": "Ismeretlen útvonal."})
+        except (OSError, sqlite3.Error, ValueError):
+            self.send_json(500, {"error": "A helyi adatok nem olvashatók."})
+
+    def do_PUT(self):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        if not 0 < length <= MAX_BYTES:
+            self.send_json(413, {"error": "Érvénytelen kérésméret."})
+            return
+        body = self.rfile.read(length)
+        if not self.allowed():
+            return
+        if self.path != "/api/state":
+            self.send_json(404, {"error": "Ismeretlen útvonal."})
+            return
+        if self.headers.get_content_type() != "application/json":
+            self.send_json(415, {"error": "JSON szükséges."})
+            return
+        try:
+            data = json.loads(body)
+            if not isinstance(data, dict) or set(data) != {"revision", "state"}:
+                raise ValueError()
+            revision = save_state(self.server.database, data["revision"], data["state"])
+        except Conflict:
+            self.send_json(409, {"error": "Az adatok megváltoztak. Töltsd újra az oldalt."})
+        except (ValueError, RecursionError):
+            self.send_json(400, {"error": "A mentés adatai érvénytelenek vagy túl nagyok."})
+        except sqlite3.Error:
+            self.send_json(500, {"error": "A helyi mentés sikertelen."})
+        else:
+            self.send_json(200, {"revision": revision})
+
+
+def make_server(path, port):
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.database = path
+    return server
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command")
+    serve = commands.add_parser("serve")
+    serve.add_argument("--port", type=int, default=8000)
+    migrate = commands.add_parser("import-json")
+    migrate.add_argument("source", type=Path)
+    commands.add_parser("backup")
+    args = parser.parse_args()
+    try:
+        if args.command == "import-json":
+            import_export(DATABASE, args.source)
+            print(f"Importálva: {DATABASE}")
+        elif args.command == "backup":
+            print(backup(DATABASE, ROOT / "backups"))
+        else:
+            with make_server(DATABASE, getattr(args, "port", 8000)) as server:
+                initialize(DATABASE)
+                read_state(DATABASE)
+                print(f"NOCTIS: http://127.0.0.1:{server.server_port}", flush=True)
+                server.serve_forever()
+    except Conflict:
+        parser.exit(1, "Az adatbázist már használták. Az import nem ír felül adatokat.\n")
+    except (OSError, sqlite3.Error, ValueError) as error:
+        parser.exit(1, f"NOCTIS hiba: {error}\n")
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
