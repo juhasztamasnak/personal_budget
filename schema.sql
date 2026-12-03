@@ -11,3 +11,8 @@ CREATE TABLE IF NOT EXISTS legacy_import (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     digest TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS category_catalog (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    payload TEXT NOT NULL
+);

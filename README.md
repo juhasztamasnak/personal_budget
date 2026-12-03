@@ -8,7 +8,7 @@ Magyar nyelvű pénzügyi dashboard HUF-alapú tranzakciók és megtakarítások
 2. Kattints duplán a `Start.bat` fájlra. A NOCTIS automatikusan megnyílik az alapértelmezett böngészőben.
 3. Hagyd nyitva az indítóablakot. Ha a böngésző nem nyílt meg automatikusan, nyisd meg a [NOCTIS-t](http://127.0.0.1:8001/). Leállításhoz nyomj Ctrl+C-t az indítóablakban.
 
-Első sikeres indításkor a NOCTIS a saját mappájában létrehozza a `data/noctis.db` fájlt. Ugyanabból a mappából indítva a böngésző vagy a kiszolgáló újraindítása után is ezeket az adatokat használja. A futtatáshoz nincs szükség internetre vagy Python-csomagok telepítésére. A régi, 8000-es címen megnyitott mappalista helyett az indítóablakban kiírt címet használd. Ha a 8001-es port foglalt, állítsd le a korábbi NOCTIS-példányt, vagy telepített Python esetén indítsd másik porton a `py -3 server.py serve --port 8002` paranccsal.
+Első sikeres indításkor a NOCTIS a saját mappájában létrehozza a `data/noctis.db` fájlt. Ugyanabból a mappából indítva a böngésző vagy a kiszolgáló újraindítása után is ezeket az adatokat használja. A futtatáshoz nincs szükség internetre vagy Python-csomagok telepítésére. A régi, 8000-es címen megnyitott mappalista helyett az indítóablakban kiírt címet használd. Ha a 8001-es port foglalt, az indító automatikusan szabad portot választ ugyanahhoz az adatbázishoz. Ilyenkor az újonnan megnyitott lapot vagy az indítóablakban kiírt pontos címet használd.
 
 ## Korábbi adatok átvitele
 
@@ -35,9 +35,33 @@ Az import csak olyan adatbázisba ír, amelybe még nem mentettél. Indítsd el 
 
 A kiszolgáló a gép 127.0.0.1 címén figyel. Az adatbázis és az exportok titkosítatlanok. Az adat- és mentésmappát a Git figyelmen kívül hagyja. A nyilvános repóba ne tölts fel pénzügyi adatokat.
 
+## Kategóriák
+
+A **Kategóriák** menüben külön bevételi és kiadási fő- és alkategóriákat hozhatsz létre, saját színnel és ikonnal. A régi tranzakciók kategóriái az első megnyitáskor automatikusan megjelennek. A havi költési diagram a főkategóriák szerint összesít, a tranzakciólistában a teljes kategóriaútvonal látható.
+
+Az archivált kategória korábbi tételei megmaradnak a kimutatásokban. Egy főkategória archiválása az alkategóriáit is elrejti az új tranzakciók választójából. A jelölés törlésével ismét elérhetővé teheted. Szerkesztéskor az adott kategóriához közvetlenül tartozó tranzakciókat egy lépésben átsorolhatod minden hónapra. A JSON-export és az SQLite-mentés a kategóriákat is tartalmazza.
+
+## Sprint 3 – lezárva
+
+2026. december 3-án mind a hat kézi átvételi teszt sikerült. Az ellenőrzés kiterjedt az elhatárolás rögzítésére és előnézetére, a két nézet közötti váltásra évhatáron át, a szerkesztésre és kerekítésre, a frissítés utáni megőrzésre, a törlésre és az egyszeri kiadásokra.
+
+## Sprint 4 – éves áttekintés
+
+Az Áttekintés oszlopai a kiválasztott év rögzített havi kiadását és megtakarítását mutatják. A szaggatott vonal a havi becsléseket jelzi. Az éves végösszeg a grafikon alatt látható. A számítás követi a kimutatás alapját.
+
+## Későbbi sprint
+
+- **Kilépés és biztonsági mentés a felületről.** A Mentés gomb már azonnal ír a helyi SQLite-adatbázisba. A cél, hogy az alkalmazást és a helyi kiszolgálót a felületről lehessen bezárni, és az esetleges függő mentés befejeződjön. A sprint tervezésekor döntsük el, hogyan lehessen SQLite-biztonsági másolatot készíteni terminál és Ctrl+C nélkül.
+
+## Sprint 5 – CIB Excel-import
+
+A Banki import menüben válassz számlatulajdonost, majd töltsd be a CIB HUF tranzakciós jelentését (.xls). Az előnézetben soronként módosíthatod a besorolást. Az Import mentése gomb a könyvelt és a tisztázandó tételeket együtt menti. A tisztázandó sorokhoz később ugyanitt térhetsz vissza. A feldolgozás helyben fut a mellékelt xlrd 2.0.2 olvasóval.
+
+Az ismételt import ellenőrzése a számlát, a dátumot, a típust, az összeget, a közleményt és az azonos sorok előfordulásszámát használja. Egy korábban kézzel rögzített, azonos dátumú és összegű tételhez az előnézetben kapcsolhatod a banki sort. Ismert saját számláknál a korábban átvezetésként mentett partner számlaszáma alapján jelenik meg a javaslat.
+
 ## Funkciók és tesztek
 
-Az áttekintés havi bevételt, kiadást, egyenleget és megtakarítási rátát mutat. A tranzakciók és megtakarítások hozzáadhatók, szerkeszthetők és törölhetők. A banki kivonatok importja tervezett funkció.
+Az áttekintés havi bevételt, kiadást, egyenleget és megtakarítási rátát mutat. A tranzakciók és megtakarítások hozzáadhatók, szerkeszthetők és törölhetők.
 
 ```powershell
 py -3 -m unittest -v

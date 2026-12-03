@@ -2,18 +2,49 @@
 <html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOCTIS | Personal Finance</title>
 <style>
 :root{color-scheme:dark;--bg:#090b16;--panel:#131728;--line:#272b43;--muted:#a2a9c5;--purple:#a78bfa;--blue:#60a5fa}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0%,#24183e 0%,transparent 42%),var(--bg);color:#f2f3ff;font:15px system-ui,sans-serif;min-height:100vh}aside{position:fixed;width:220px;height:100vh;background:#0d101e;border-right:1px solid var(--line);padding:30px 18px;display:flex;flex-direction:column;gap:12px}.brand{font-size:25px;letter-spacing:5px;font-weight:800;color:#c4b5fd}.sub,small,.muted{color:var(--muted)}.sub{font-size:10px;letter-spacing:2px;margin-bottom:32px}button,input,select{font:inherit;border:1px solid var(--line);border-radius:9px;padding:11px 14px;background:#191e32;color:inherit}button{cursor:pointer}button:hover{border-color:var(--purple)}nav{display:grid;gap:8px}nav button{text-align:left;background:transparent;border-color:transparent;color:var(--muted)}nav button.active{background:#24203e;color:#ddd6fe;border-color:#514478}main{margin-left:220px;padding:36px;max-width:1450px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}h1{font-size:32px;margin:6px 0 20px;letter-spacing:-1px}h2{font-size:17px;margin:0 0 20px}p{line-height:1.55}.eyebrow{font-size:11px;letter-spacing:2px;color:var(--purple);font-weight:700}.primary{background:linear-gradient(110deg,#7854d6,#405bc7);border:0;font-weight:700}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:22px 0}.card{background:linear-gradient(145deg,#171b30,#111524);border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0;box-shadow:0 10px 35px #0002}.metric{font-size:clamp(19px,2.4vw,30px);font-weight:750;margin:12px 0 5px;overflow-wrap:anywhere}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}.ring{width:172px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;flex:none;box-shadow:0 0 30px #7961df22}.hole{width:72%;aspect-ratio:1;border-radius:50%;background:#15192b;display:grid;place-content:center;text-align:center;padding:8px}.chartrow{display:flex;align-items:center;gap:24px;flex-wrap:wrap}.legend{flex:1;min-width:140px}.legend div{display:flex;gap:9px;align-items:center;justify-content:space-between;margin:10px 0;font-size:13px}.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}.legend span:nth-child(2){flex:1}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;padding:13px 10px;border-bottom:1px solid var(--line)}th{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}td:last-child,th:last-child{text-align:right}.positive{color:#7dd3c7}.negative{color:#f5a4c7}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}label{display:grid;gap:6px;color:var(--muted);font-size:13px}input,select{width:100%;min-width:0}dialog{background:#15192b;color:#f2f3ff;border:1px solid #514478;border-radius:18px;padding:28px;width:min(520px,94vw)}dialog::backdrop{background:#050611bb;backdrop-filter:blur(5px)}.footer{margin-top:auto;font-size:12px;color:var(--muted)}.empty{text-align:center;color:var(--muted);padding:24px}.bar{height:8px;border-radius:8px;background:#292d45;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#7c5ce7,#60a5fa)}.actions{display:flex;gap:8px;justify-content:flex-end}.actions button{padding:6px 9px;font-size:12px}#notice{color:#f5a4c7;min-height:20px} [hidden]{display:none!important}@media(max-width:950px){.grid{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}}@media(max-width:620px){aside{position:static;width:auto;height:auto;padding:16px}.sub{margin:0}nav{display:flex;overflow:auto}nav button{white-space:nowrap}.footer{display:none}main{margin:0;padding:16px}.card{padding:16px}.grid{gap:9px}.formgrid{grid-template-columns:1fr}h1{font-size:26px}}
-</style></head><body>
-<aside><div class="brand">◈ NOCTIS</div><div class="sub">PERSONAL FINANCE</div><nav id="nav"><button data-page="dashboard" class="active">◫ Áttekintés</button><button data-page="transactions">↔ Tranzakciók</button><button data-page="savings">◇ Megtakarítások</button><button data-page="import">⇧ Banki import</button></nav><div class="footer">LOCAL MODE<br>Az adatok a gépeden, SQLite-fájlban maradnak.</div></aside>
-<main><header><div><div class="eyebrow">FINANCIAL CONTROL CENTER / 01</div><h1 id="heading">Pénzügyi áttekintés</h1></div><div class="row"><label>Időszak<input type="month" id="month"></label><button class="primary" id="add">＋ Tranzakció</button></div></header><div id="notice" role="alert"></div><section id="dashboard"></section><section id="transactions" hidden></section><section id="savings" hidden></section><section id="import" hidden><div class="card"><div class="eyebrow">TERVEZETT MODUL</div><h2>Banki kivonatok</h2><p class="muted">A következő verzióban CSV, Excel és bankonként támogatott PDF kivonatok importálása, előnézet, kategorizálás és duplikációellenőrzés.</p><p>Jelenleg nincs fájlfeltöltés vagy banki kapcsolat.</p></div></section></main>
-<dialog id="txDialog"><form id="txForm"><h2>Tranzakció rögzítése</h2><input type="hidden" name="id"><div class="formgrid"><label>Típus<select name="type"><option value="expense">Kiadás</option><option value="income">Bevétel</option></select></label><label>Összeg (Ft)<input name="amount" type="number" min="1" max="1000000000000" step="1" required></label><label>Dátum<input name="date" type="date" required></label><label>Kategória<select name="category" required></select></label></div><label style="margin-top:14px">Megnevezés<input name="description" maxlength="160" required></label><div class="row" style="margin-top:20px"><button type="button" data-close="txDialog">Mégse</button><button class="primary">Mentés</button></div><div role="alert"></div></form></dialog>
-<dialog id="assetDialog"><form id="assetForm"><h2>Megtakarítás rögzítése</h2><input type="hidden" name="id"><div class="formgrid"><label>Megnevezés<input name="name" required maxlength="100"></label><label>Típus<select name="type"><option>Bankszámla</option><option>Állampapír / kötvény</option><option>Részvény / ETF</option><option>Készpénz</option><option>Egyéb</option></select></label><label>Aktuális érték (Ft)<input name="amount" type="number" min="0" max="1000000000000" step="1" required></label><label>Értékelés dátuma<input name="date" type="date" required></label></div><div class="row" style="margin-top:20px"><button type="button" data-close="assetDialog">Mégse</button><button class="primary">Mentés</button></div><div role="alert"></div></form></dialog>
+.catrow{display:flex;align-items:center;gap:.6rem;padding:.45rem 0}.catrow button{margin-left:auto}.subcats{padding-left:1.5rem;border-left:1px solid #44435e}.catbar{margin-bottom:1rem}#categoryForm label{margin-bottom:.8rem}#categoryForm input[type=checkbox]{width:auto}.basis{max-width:16rem;margin-bottom:1rem}#allocationBox{margin-top:1rem}#allocationBox [hidden]{display:none}#allocationBox input[type=checkbox]{width:auto;margin-right:.5rem}#allocationPreview{display:block;color:var(--muted);margin-top:.6rem}.card svg text{fill:var(--muted);font:12px system-ui}header .row{flex-wrap:wrap} @media(max-width:760px){header{flex-wrap:wrap}}</style></head><body>
+<aside><div class="brand">◈ NOCTIS</div><div class="sub">PERSONAL FINANCE</div><nav id="nav"><button data-page="dashboard" class="active">◫ Áttekintés</button><button data-page="transactions">↔ Tranzakciók</button><button data-page="categories">◇ Kategóriák</button><button data-page="savings">◇ Megtakarítások</button><button data-page="import">⇧ Banki import</button></nav><div class="footer">LOCAL MODE<br>Az adatok a gépeden, SQLite-fájlban maradnak.</div></aside>
+<main><header><div><div class="eyebrow">FINANCIAL CONTROL CENTER / 01</div><h1 id="heading">Pénzügyi áttekintés</h1></div><div class="row"><label>Nézet<select id="profile"><option value="tomi">Tomi</option><option value="timi">Timi</option><option value="both">Közös</option></select></label><label>Időszak<input type="month" id="month"></label><button class="primary" id="add">＋ Tranzakció</button></div></header><div id="notice" role="alert"></div><section id="dashboard"><label class="basis">Kimutatás alapja<select id="basis"><option value="cash">Pénzforgalom</option><option value="allocated">Elhatárolt költés</option></select></label><div id="dashboardContent"></div></section><section id="transactions" hidden></section><section id="categories" hidden><div class="catbar"><button class="primary" id="newCategory">＋ Új kategória</button></div><div class="two" id="categoryList"></div></section><section id="savings" hidden></section><section id="import" hidden><div class="card"><h2>CIB tranzakciós jelentés</h2><div class="row"><label>Számlatulajdonos<select id="bankOwner"><option value="tomi">Tomi</option><option value="timi">Timi</option></select></label><label>Excel-jelentés (.xls)<input id="bankFile" type="file" accept=".xls"></label></div><p id="bankMessage" role="status"></p></div><div class="card" id="bankReview"></div></section></main>
+<dialog id="categoryDialog"><form id="categoryForm"><h2 id="catTitle">Új kategória</h2>
+<input name="id" type="hidden"><div class="formgrid"><label>Típus<select name="type"><option value="expense">Kiadás</option><option value="income">Bevétel</option></select></label>
+<label>Szülő<select name="parent"></select></label><label>Név<input name="name" required></label>
+<label>Ikon<select name="icon">
+<option value="◆">◆ Általános</option><option value="🐾">🐾 Háziállat</option>
+<option value="🛒">🛒 Bevásárlás</option><option value="🍽️">🍽️ Étkezés</option>
+<option value="🏠">🏠 Otthon</option><option value="🚗">🚗 Közlekedés</option>
+<option value="🎮">🎮 Szórakozás</option><option value="💊">💊 Egészség</option>
+<option value="✈️">✈️ Utazás</option><option value="💰">💰 Bevétel</option>
+<option value="">Saját ikon…</option></select></label><label>Szín<input type="color" name="color"></label></div>
+<div id="customIconGroup" hidden><label>Saját ikon<input name="customIcon" maxlength="16" placeholder="Pl. 🐈"></label></div>
+<label><span><input type="checkbox" name="archived"> Archiválás az alkategóriákkal együtt</span></label>
+<label id="moveGroup" hidden><span id="moveLabel"></span><select name="target"></select></label>
+<div class="row"><button type="button" id="deleteCategory" hidden>Kategória törlése</button><button type="button" data-close="categoryDialog">Mégse</button><button class="primary">Mentés</button></div><div role="alert"></div></form></dialog>
+<dialog id="txDialog"><form id="txForm"><h2>Tranzakció rögzítése</h2><input type="hidden" name="id"><div class="formgrid"><label>Tulajdonos<select name="owner" required><option value="tomi">Tomi</option><option value="timi">Timi</option></select></label><label>Típus<select name="type"><option value="expense">Kiadás</option><option value="income">Bevétel</option></select></label><label>Összeg (Ft)<input name="amount" type="number" min="0.01" max="1000000000000" step="0.01" required></label><label>Dátum<input name="date" type="date" required></label><label>Kategória<select name="category" required></select></label></div><label style="margin-top:14px">Megnevezés<input name="description" maxlength="160" required></label><label>Megjegyzés<input name="note" maxlength="500"></label>
+<div id="allocationBox"><label><span><input type="checkbox" id="allocate">Több hónapra osztom</span></label>
+<div id="allocationFields" hidden><div class="formgrid"><label>Kezdő hónap<input id="firstMonth" type="month" min="0001-01" max="9999-12" required></label>
+<label>Hónapok száma<input id="monthCount" type="number" min="1" step="1" required></label></div>
+<output id="allocationPreview" aria-live="polite"></output></div></div><div class="row" style="margin-top:20px"><button type="button" data-close="txDialog">Mégse</button><button class="primary">Mentés</button></div><div role="alert"></div></form></dialog>
+<dialog id="assetDialog"><form id="assetForm"><h2>Megtakarítás rögzítése</h2><input type="hidden" name="id"><div class="formgrid"><label>Tulajdonos<select name="owner" required><option value="tomi">Tomi</option><option value="timi">Timi</option></select></label><label>Megnevezés<input name="name" required maxlength="100"></label><label>Típus<select name="type"><option>Bankszámla</option><option>Állampapír / kötvény</option><option>Részvény / ETF</option><option>Készpénz</option><option>Egyéb</option></select></label><label>Aktuális érték (Ft)<input name="amount" type="number" min="0" max="1000000000000" step="1" required></label><label>Értékelés dátuma<input name="date" type="date" required></label></div><div class="row" style="margin-top:20px"><button type="button" data-close="assetDialog">Mégse</button><button class="primary">Mentés</button></div><div role="alert"></div></form></dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
-const fmt=n=>new Intl.NumberFormat('hu-HU',{style:'currency',currency:'HUF',maximumFractionDigits:0}).format(n);
+const fmt=n=>new Intl.NumberFormat('hu-HU',{style:'currency',currency:'HUF',minimumFractionDigits:0,maximumFractionDigits:2}).format(n);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let state={transactions:[],assets:[]}, revision=0, locked=true, saving=false;
+let state={transactions:[],assets:[],categories:[]}, revision=0, locked=true, saving=false;
+const ownerOf = row => row.owner ?? 'tomi';
+const ownerName = row => ownerOf(row) === 'timi' ? 'Timi' : 'Tomi';
+function profileRows(rows, profile) {
+  return profile === 'both' ? rows : rows.filter(row => ownerOf(row) === profile);
+}
+function setFormOwner(form, row) {
+  const profile = $('profile').value;
+  if (row || profile !== 'both') {
+    form.elements.owner.value = row ? ownerOf(row) : profile;
+  } else {
+    form.elements.owner.selectedIndex = -1;
+  }
+}
 function status(message){
   $('notice').textContent=message;
   document.querySelectorAll('dialog [role="alert"]').forEach(alert=>alert.textContent=message);
@@ -21,11 +52,17 @@ function status(message){
 async function load(){
   status('Helyi adatok betöltése…');
   try {
-    const response=await fetch('/api/state');
-    if(!response.ok)throw Error();
+    const response=await fetch('/api/catalog-state', {cache:'no-store'});
+    if(!response.ok){
+      const hint=response.status===404
+        ? 'Ezen a címen a kategóriakezelő nem érhető el. Indítsd el a friss Start NOCTIS.bat fájlt, és az általa megnyitott lapot használd.'
+        : 'Az adatok lekérése sikertelen ('+response.status+'). Ellenőrizd a NOCTIS indítóablakának utolsó sorát.';
+      status(hint);
+      return;
+    }
     ({state,revision}=await response.json());
   } catch {
-    status('A helyi adatok nem olvashatók. Indítsd el a NOCTIS-t, majd töltsd újra az oldalt.');
+    status('A böngésző nem kapott olvasható választ a NOCTIS-tól. Nyisd meg az indítóablakban kiírt pontos címet.');
     return;
   }
   if(revision===0){
@@ -39,7 +76,7 @@ async function load(){
             method:'POST',headers:{'Content-Type':'application/json'},body:raw
           });
           if(!migration.ok)throw Error();
-          const refreshed=await fetch('/api/state');
+          const refreshed=await fetch('/api/catalog-state');
           if(!refreshed.ok)throw Error();
           ({state,revision}=await refreshed.json());
         }
@@ -80,28 +117,292 @@ async function commit(next){
     saving=false;
   }
 }
-const categories={expense:['Lakhatás','Élelmiszer','Közlekedés','Éttermek','Szórakozás','Egészség','Vásárlás','Utazás','Előfizetések','Egyéb'],income:['Fizetés','Bónusz','Kamat / osztalék','Egyéb']};
 const palette=['#a78bfa','#60a5fa','#e879b9','#38bdf8','#2dd4bf','#818cf8','#fbbf77','#c084fc','#94a3b8','#f472b6'];
 $('month').value=today().slice(0,7);
 const sum=items=>items.reduce((a,b)=>a+b.amount,0);
 function grouped(items,field){const m=new Map();for(const t of items)m.set(t[field],(m.get(t[field])||0)+t.amount);return [...m].sort((a,b)=>b[1]-a[1])}
 function ring(items,center,caption){const total=items.reduce((a,b)=>a+b[1],0);let offset=0;const segments=items.filter(x=>x[1]>0).map(x=>{const start=offset;offset+=x[1]/total*100;return x[2]+' '+start+'% '+offset+'%'});return '<div class="chartrow"><div class="ring" role="img" aria-label="'+esc(items.map(x=>x[0]+': '+fmt(x[1])).join(', ')||'Nincs adat')+'" style="background:'+(segments.length?'conic-gradient('+segments.join(',')+')':'#292d45')+'"><div class="hole"><strong>'+esc(center)+'</strong><small>'+esc(caption)+'</small></div></div><div class="legend">'+(items.length?items.map(x=>'<div><i class="dot" style="background:'+x[2]+'"></i><span>'+esc(x[0])+'</span><strong>'+fmt(x[1])+'</strong></div>').join(''):'<p class="muted">Még nincs adat.</p>')+'</div></div>'}
 function metric(label,value,cls=''){return '<div class="card"><small>'+label+'</small><div class="metric '+cls+'">'+value+'</div><small>Kiválasztott hónap</small></div>'}
-function txTable(items,actions=false){return items.length?'<div class="tablewrap"><table><thead><tr><th>Dátum</th><th>Megnevezés</th><th>Kategória</th><th>Összeg</th>'+(actions?'<th>Művelet</th>':'')+'</tr></thead><tbody>'+items.map(t=>'<tr><td>'+esc(t.date)+'</td><td>'+esc(t.description)+'</td><td>'+esc(t.category)+'</td><td class="'+(t.type==='income'?'positive':'negative')+'">'+(t.type==='income'?'+':'−')+fmt(t.amount)+'</td>'+(actions?'<td><div class="actions"><button data-edit="'+esc(t.id)+'">Szerkesztés</button><button data-delete="'+esc(t.id)+'">Törlés</button></div></td>':'')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">Nincs tranzakció ebben az időszakban.</div>'}
-function render(){const rows=state.transactions.filter(t=>t.date.slice(0,7)===$('month').value).sort((a,b)=>b.date.localeCompare(a.date));const inc=sum(rows.filter(t=>t.type==='income')),expenses=rows.filter(t=>t.type==='expense'),out=sum(expenses),net=inc-out,rate=inc?Math.round(net/inc*100):null;const cats=grouped(expenses,'category').map((x,i)=>[...x,palette[i%palette.length]]);
-$('dashboard').innerHTML='<div class="grid">'+metric('Bevétel',fmt(inc),'positive')+metric('Kiadás',fmt(out),'negative')+metric('Havi egyenleg',fmt(net),net>=0?'positive':'negative')+metric('Megtakarítási ráta',rate===null?'—':rate+'%')+'</div><div class="two"><div class="card"><h2>Bevétel / kiadás</h2>'+ring([['Bevétel',inc,palette[1]],['Kiadás',out,palette[0]]],fmt(net),'Egyenleg')+'</div><div class="card"><h2>Költési kategóriák</h2>'+ring(cats,fmt(out),'Összes kiadás')+'</div></div><div class="card"><h2>Legutóbbi tranzakciók</h2>'+txTable(rows.slice(0,6))+'</div>';
-$('transactions').innerHTML='<div class="card"><div class="row"><h2>Tranzakciók</h2><button id="backup">JSON biztonsági mentés</button></div>'+txTable(rows,true)+'</div>';
-const total=sum(state.assets);$('savings').innerHTML='<div class="two"><div class="card"><small>Nyilvántartott megtakarítások</small><div class="metric">'+fmt(total)+'</div><p class="muted">Kézzel rögzített aktuális értékek, a havi egyenlegtől függetlenül.</p><button class="primary" id="addAsset">＋ Megtakarítás</button></div><div class="card"><h2>Eszközmegoszlás</h2>'+ring(grouped(state.assets,'type').map((x,i)=>[...x,palette[i%palette.length]]),fmt(total),'Összes érték')+'</div></div><div class="card"><h2>Eszközök</h2>'+(state.assets.length?'<div class="tablewrap"><table><thead><tr><th>Név</th><th>Típus</th><th>Értékelés</th><th>Érték</th><th>Művelet</th></tr></thead><tbody>'+state.assets.map(a=>'<tr><td>'+esc(a.name)+'</td><td>'+esc(a.type)+'</td><td>'+esc(a.date)+'</td><td>'+fmt(a.amount)+'</td><td><div class="actions"><button data-asset-edit="'+esc(a.id)+'">Szerkesztés</button><button data-asset-delete="'+esc(a.id)+'">Törlés</button></div></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Még nincs rögzített megtakarítás.</div>')+'</div>';
+function txTable(items,actions=false){const linked=new Map((state.bankRows||[]).map(r=>[r.transactionId,r]));return items.length?(actions?pickButton('transactions','Kijelöltek törlése'):'')+'<div class="tablewrap"><table><thead><tr>'+(actions?'<th>'+pickBox('transactions')+'</th>':'')+'<th>Dátum</th><th>Megnevezés</th><th>Szolgáltató / partner</th><th>Megjegyzés</th><th>Kategória</th><th>Összeg</th>'+(actions?'<th>Művelet</th>':'')+'</tr></thead><tbody>'+items.map(t=>'<tr>'+(actions?'<td>'+pickBox('transactions',t)+'</td>':'')+'<td>'+esc(t.date)+'</td><td>'+esc(t.description)+($('profile').value==='both'?' <small>('+ownerName(t)+')</small>':'')+(t.allocation?' <small>('+esc(t.allocation.start)+' · '+t.allocation.months+' hó)</small>':'')+'</td><td>'+esc(linked.has(t.id)?bankProvider(linked.get(t.id)):'')+'</td><td>'+esc(linked.get(t.id)?.note??t.note??'')+'</td><td>'+esc(categoryLabel(categoryMap.get(t.categoryId)))+'</td><td class="'+(t.type==='income'?'positive':'negative')+'">'+(t.type==='income'?'+':'−')+fmt(t.amount)+'</td>'+(actions?'<td><div class="actions"><button data-edit="'+esc(t.id)+'">Szerkesztés</button><button data-delete="'+esc(t.id)+'">Törlés</button></div></td>':'')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">Nincs tranzakció ebben az időszakban.</div>'}
+function monthIndex(month) {
+  const [year, number] = month.split('-').map(Number);
+  return year * 12 + number - 1;
+}
+function monthLabel(index) {
+  return String(Math.floor(index / 12)).padStart(4,'0') + '-' + String(index % 12 + 1).padStart(2,'0');
+}
+function share(amount, months, offset) {
+  const scale = Number.isInteger(amount) ? 1 : 100;
+  const units = Math.round(amount * scale);
+  return (Math.floor(units / months) + Number(offset < units % months)) / scale;
+}
+function reportingAmount(t, month) {
+  if (!t.allocation) return t.date.slice(0,7) === month ? t.amount : 0;
+  const offset = monthIndex(month) - monthIndex(t.allocation.start);
+  const months = t.allocation.months;
+  return offset >= 0 && offset < months ? share(t.amount, months, offset) : 0;
+}
+const annualMonths = ['jan.', 'febr.', 'márc.', 'ápr.', 'máj.', 'jún.', 'júl.', 'aug.', 'szept.', 'okt.', 'nov.', 'dec.'];
+
+function annualSummary(transactions, year, allocated, date, categories = []) {
+  const current = monthIndex(date.slice(0,7));
+  const first = year * 12;
+  const monthly = new Map();
+  const posted = new Map();
+  const salaryByMonth = new Map();
+  // Stable default category ID also recognizes a renamed Fizetés category.
+  const salaryId = 'bf943ada-b945-59e1-baab-88736259e377';
+  const byId = new Map(categories.map(c => [c.id,c]));
+  function add(map, index, type, amount) {
+    const totals = map.get(index) || {income:0, expense:0};
+    totals[type] += amount;
+    map.set(index, totals);
+  }
+  for (const t of transactions) {
+    const category = byId.get(t.categoryId);
+    const root = byId.get(category?.parent) || category;
+    if (t.type === 'income' && (root?.id === salaryId || (root?.name ?? t.category) === 'Fizetés')) {
+      const index = monthIndex(t.date.slice(0,7));
+      salaryByMonth.set(index, (salaryByMonth.get(index) || 0) + t.amount);
+    }
+    const allocation = allocated && t.allocation;
+    const start = monthIndex(allocation ? allocation.start : t.date.slice(0,7));
+    const count = allocation ? allocation.months : 1;
+    for (let offset = 0; offset < count; offset++) {
+      const amount = share(t.amount, count, offset);
+      add(monthly, start + offset, t.type, amount);
+      if (t.date <= date) add(posted, start + offset, t.type, amount);
+    }
+  }
+  const baseline = {income:0, expense:0};
+  let samples = 0;
+  let hasHistory = false;
+  for (const index of posted.keys()) if (index <= current - 3) hasHistory = true;
+  for (let i = current - 3; i < current; i++) {
+    const row = posted.get(i);
+    if (row) hasHistory = true;
+    if (!hasHistory) continue;
+    samples++;
+    baseline.income += row?.income || 0;
+    baseline.expense += row?.expense || 0;
+  }
+  // Prefer the selected year's entered salary months, including planned months.
+  let salaryMonths = [...salaryByMonth.keys()].filter(i => i >= first && i < first + 12);
+  if (!salaryMonths.length) {
+    salaryMonths = [...salaryByMonth.keys()].filter(i => i < first && i <= current)
+      .sort((a,b) => b-a).slice(0,3);
+  }
+  salaryMonths.sort((a,b) => a-b);
+  const monthlySalary = salaryByMonth.get(salaryMonths.at(-1)) || 0;
+  const sampleIncome = salaryMonths.reduce((sum,i) => sum + monthly.get(i).income, 0);
+  const sampleExpense = salaryMonths.reduce((sum,i) => sum + monthly.get(i).expense, 0);
+  const rate = sampleIncome ? 1 - sampleExpense / sampleIncome : null;
+  const typicalExpense = sampleIncome ? Math.round(monthlySalary * sampleExpense / sampleIncome) : 0;
+  const recorded = [], forecast = [];
+  const total = {expense:0, saving:0};
+  for (let m = 0; m < 12; m++) {
+    const index = first + m;
+    const known = monthly.get(index);
+    let expense = known?.expense || 0;
+    let income = known?.income || 0;
+    if (known) recorded.push({m, expense, saving:income-expense});
+    const monthEnd = monthLabel(index) + '-' + new Date(year, m + 1, 0).getDate();
+    if (monthlySalary && date < monthEnd && !salaryByMonth.has(index)) {
+      income += monthlySalary;
+      expense = Math.max(expense, typicalExpense);
+      forecast.push({m, expense, saving:income-expense});
+    } else if (!monthlySalary && samples && date < monthEnd) {
+      income = Math.max(income, Math.round(baseline.income / samples));
+      expense = Math.max(expense, Math.round(baseline.expense / samples));
+      forecast.push({m, expense, saving:income-expense});
+    }
+    total.expense += expense;
+    total.saving += income-expense;
+  }
+  return {recorded, forecast, total, samples, monthlySalary, salaryMonths, rate, typicalExpense};
+}
+
+function cumulativeSavingsChart(recorded, forecast) {
+  const monthly = new Map(recorded.map(p => [p.m,p.saving]));
+  // The forecast already includes any amounts recorded in the same month.
+  for (const p of forecast) monthly.set(p.m,p.saving);
+  const last = Math.max(...monthly.keys());
+  const firstEstimate = forecast.length ? Math.min(...forecast.map(p => p.m)) : 12;
+  let balance = 0;
+  const points = [];
+  for (let m = 0; m <= last; m++) {
+    balance += monthly.get(m) || 0;
+    points.push({m,balance});
+  }
+  const low = Math.min(0,...points.map(p => p.balance));
+  const high = Math.max(0,...points.map(p => p.balance));
+  const x = m => 154 + 54*m;
+  const y = value => 145 - 122*(value-low)/(high-low || 1);
+  let svg = '<svg width="100%" style="min-width:560px" viewBox="0 0 780 186" role="img" aria-label="Megtakarítás év elejétől, hónaponként összegezve">';
+  for (const value of new Set([low,0,high])) {
+    if (value && Math.abs(y(value)-y(0)) < 14) continue;
+    svg += '<path stroke="#333850" d="M100 '+y(value)+' H748"/><text x="92" y="'+(y(value)+4)+'" text-anchor="end">'+fmt(value)+'</text>';
+  }
+  annualMonths.forEach((name,m) => { svg += '<text x="'+x(m)+'" y="170" text-anchor="middle">'+name+'</text>'; });
+  for (const [segment,dash] of [[points.slice(0,firstEstimate),''],[points.slice(Math.max(0,firstEstimate-1)),' stroke-dasharray="6 5"']]) {
+    if (segment.length > 1) svg += '<polyline fill="none" stroke="#68d7c1" stroke-width="3"'+dash+' points="'+segment.map(p => x(p.m)+','+y(p.balance)).join(' ')+'"/>';
+  }
+  for (const p of points) svg += '<circle cx="'+x(p.m)+'" cy="'+y(p.balance)+'" r="3" fill="#68d7c1"><title>'+annualMonths[p.m]+' · '+fmt(p.balance)+(p.m >= firstEstimate ? ' (becslés)' : ' (rögzített)')+'</title></circle>';
+  return '<h3>Megtakarítás év elejétől</h3><p class="muted">A vonal minden hónapnál az addig összegyűlt megtakarítást mutatja.'+(forecast.length ? ' A szaggatott szakasz becslést is tartalmaz.' : '')+'</p><div style="overflow-x:auto">'+svg+'</svg></div>';
+}
+
+function combinedAnnualSummary(transactions, year, allocated, date, categories) {
+  const summaries = ['tomi', 'timi'].map(owner =>
+    annualSummary(profileRows(transactions, owner), year, allocated, date, categories));
+  const recorded = [], forecast = [];
+  for (let m = 0; m < 12; m++) {
+    const actual = summaries.map(s => s.recorded.find(row => row.m === m));
+    const predicted = summaries.map(s => s.forecast.find(row => row.m === m));
+    function sumMonth(parts) {
+      return {m, expense:parts.reduce((n,row) => n + (row?.expense ?? 0), 0),
+        saving:parts.reduce((n,row) => n + (row?.saving ?? 0), 0)};
+    }
+    if (actual.some(Boolean)) recorded.push(sumMonth(actual));
+    if (predicted.some(Boolean)) forecast.push(sumMonth(predicted.map((row,i) => row ?? actual[i])));
+  }
+  const total = {expense:0, saving:0};
+  for (const summary of summaries) {
+    total.expense += summary.total.expense;
+    total.saving += summary.total.saving;
+  }
+  return {recorded, forecast, total};
+}
+function annualCard(month, allocated, transactions, profile) {
+  if (!month) return '';
+  const year = Number(month.slice(0,4));
+  const {recorded, forecast, total, samples, monthlySalary, salaryMonths, rate, typicalExpense} = (profile === 'both' ? combinedAnnualSummary : annualSummary)(
+    transactions, year, allocated, today(), state.categories);
+  const head = '<div class="card"><small>ÉVES ÖSSZESÍTŐ · '+year+'</small><h2>Havi kiadás és megtakarítás</h2>';
+  const all = recorded.concat(forecast);
+  if (!all.length) return head+'<p class="muted">Erre az évre még nincs kimutatható adat.</p></div>';
+  const values = all.flatMap(p => [p.expense,p.saving]);
+  const low = Math.min(0,...values), high = Math.max(0,...values);
+  const x = m => 100 + m * 54;
+  const y = v => 145 - (v-low)/(high-low || 1)*122;
+  let chart = '<svg width="100%" style="min-width:560px" viewBox="0 0 780 186" role="img" aria-label="Havi kiadás és megtakarítás forintban">';
+  for (const v of new Set([high, Math.round((high+low)/2), low, 0])) {
+    if (v !== 0 && Math.abs(y(v)-y(0)) < 14) continue;
+    chart += '<path stroke="#333850" d="M100 '+y(v)+' H748"/><text x="92" y="'+(y(v)+4)+'" text-anchor="end">'+fmt(v)+'</text>';
+  }
+  annualMonths.forEach((name,m) => { chart += '<text x="'+x(m+1)+'" y="170" text-anchor="middle">'+name+'</text>'; });
+  let legend = '';
+  for (const [key,label,color] of [['expense','Kiadás','#b397ff'],['saving','Megtakarítás','#68d7c1']]) {
+    legend += '<span style="color:'+color+'">'+label+' <strong>'+fmt(total[key])+'</strong></span>';
+    for (const p of recorded) {
+      const value = p[key];
+      const left = x(p.m+1) + (key === 'expense' ? -14 : 1);
+      chart += '<rect x="'+left+'" y="'+Math.min(y(0),y(value))+'" width="13" height="'+Math.abs(y(value)-y(0))+'" fill="'+color+'"><title>'+annualMonths[p.m]+' · '+label+' · '+fmt(value)+' (rögzített)</title></rect>';
+    }
+    if (forecast.length) {
+      chart += '<polyline fill="none" stroke="'+color+'" stroke-width="2" stroke-dasharray="5 5" points="'+forecast.map(p=>x(p.m+1)+','+y(p[key])).join(' ')+'"/>';
+      for (const p of forecast) chart += '<circle cx="'+x(p.m+1)+'" cy="'+y(p[key])+'" r="3" fill="'+color+'"><title>'+annualMonths[p.m]+' · '+label+' · '+fmt(p[key])+' (havi becslés)</title></circle>';
+    }
+  }
+  const basis = monthlySalary && forecast.length ? '<p class="muted">A becslés alapja ('+salaryMonths.map(monthLabel).join(', ')+'): havi '+fmt(monthlySalary)+' fizetés, '+(100*rate).toLocaleString('hu-HU',{maximumFractionDigits:2})+'% megtakarítási ráta. A fizetés nélküli hátralévő hónapokra '+fmt(typicalExpense)+' kiadással számolunk, vagy a már rögzített kiadással, ha az magasabb.</p>' : '';
+  const note = forecast.length && profile === 'both' ? ' A szaggatott vonal Tomi és Timi külön számolt havi értékeit összesíti.' : forecast.length && !monthlySalary ? ' A szaggatott vonal havi becslés az utolsó '+samples+' lezárt hónap átlaga alapján, a rögzített tételeket figyelembe véve.' : (forecast.length ? ' A szaggatott vonal a havi becslést jelöli.' : '');
+  return head+'<p class="muted">Az oszlopok a rögzített havi összegeket mutatják. Megtakarítás = bevétel mínusz '+(allocated?'elhatárolt kiadás':'kiadás')+'.'+note+'</p><div style="overflow-x:auto">'+chart+'</svg></div>'+cumulativeSavingsChart(recorded,forecast)+'<small>'+(forecast.length?'Becsült éves összesen':'Rögzített éves összesen')+'</small><div class="row" style="justify-content:flex-start;gap:24px;flex-wrap:wrap">'+legend+'</div>'+basis+'</div>';
+}
+function comparisonCard(month, allocated, transactions, date = today()) {
+  if (!month || month > date.slice(0,7)) return '';
+  const previous = monthLabel(monthIndex(month) - 1);
+  function lastDay(period) {
+    const [year, number] = period.split('-').map(Number);
+    return new Date(year, number, 0).getDate();
+  }
+  const currentMonth = month === date.slice(0,7);
+  const cutoff = currentMonth ? Math.min(Number(date.slice(-2)), lastDay(previous)) : null;
+  const totals = new Map();
+  const hasData = [false,false];
+  const periods = [previous, month];
+  const endDates = periods.map(period => period + '-' + String(cutoff ?? lastDay(period)).padStart(2,'0'));
+  periods.forEach((period, i) => {
+    for (const t of transactions) {
+      if (t.date > endDates[i]) continue;
+      const amount = allocated ? reportingAmount(t, period) : (t.date.startsWith(period) ? t.amount : 0);
+      if (!amount) continue;
+      hasData[i] = true;
+      if (t.type !== 'expense') continue;
+      const category = categoryMap.get(t.categoryId);
+      const root = categoryMap.get(category.parent) || category;
+      const pair = totals.get(root) || [0,0];
+      pair[i] += amount;
+      totals.set(root,pair);
+    }
+  });
+  const title = '<div class="card"><h2>Költésváltozás kategóriánként</h2>';
+  const labels = endDates.map(end => {
+    const [year, number, day] = end.split('-').map(Number);
+    return year + '. ' + annualMonths[number-1] + ' 1–' + day + '.';
+  });
+  const range = '<p class="muted">'+labels[1]+' összevetve ezzel az időszakkal: '+labels[0]+'</p>';
+  if (!hasData[0] || !hasData[1]) {
+    const bothMissing = !hasData[0] && !hasData[1];
+    const label = hasData[0] ? labels[1] : labels[0];
+    return title+range+'<p class="muted">'+(bothMissing ? 'Egyik időszakra sincs rögzített adat.' : 'Hiányzik az összehasonlítás alapja. Erre az időszakra nincs rögzített adat: '+label)+'</p></div>';
+  }
+  const rows = [...totals].map(([category,[before,now]]) => ({category,before,now,delta:now-before}))
+    .sort((a,b) => Math.abs(b.delta)-Math.abs(a.delta) || b.now-a.now);
+  if (!rows.length) return title+range+'<p>Egyik időszakban sincs rögzített kiadás.</p></div>';
+  const top = rows[0];
+  const insight = top.delta ? esc(top.category.name)+' · '+fmt(Math.abs(top.delta))+' '+(top.delta>0?'többlet':'csökkenés')+' az előző időszakhoz képest.' : 'Minden kategóriában ugyanannyit költöttél a két időszakban.';
+  const body = rows.map(r => '<tr><td>'+esc(categoryLabel(r.category))+'</td><td>'+fmt(r.before)+'</td><td>'+fmt(r.now)+'</td><td class="'+(r.delta>0?'negative':r.delta<0?'positive':'')+'">'+(r.delta>0?'+':'')+fmt(r.delta)+'</td></tr>').join('');
+  return title+range+'<p><strong>'+insight+'</strong></p><div class="tablewrap"><table><thead><tr><th>Főkategória</th><th>Előző időszak</th><th>Kiválasztott időszak</th><th>Eltérés</th></tr></thead><tbody>'+body+'</tbody></table></div></div>';
+}
+function render(){ renderBank();
+const profile = $('profile').value;
+const transactions = profileRows(state.transactions, profile);
+const assets = profileRows(state.assets, profile);
+const month=$('month').value, allocated=$('basis').value==='allocated';
+const rows=transactions.filter(t=>t.date.slice(0,7)===$('month').value).sort((a,b)=>b.date.localeCompare(a.date));const reported=allocated ? transactions.map(t=>({...t,amount:reportingAmount(t,month)})).filter(t=>t.amount>0) : rows;
+const inc=sum(reported.filter(t=>t.type==='income')),expenses=reported.filter(t=>t.type==='expense'),out=sum(expenses),net=inc-out,rate=inc?Math.round(net/inc*100):null;categoryMap=new Map(state.categories.map(c=>[c.id,c]));const cats=categoryTotals(expenses);renderCategories();
+$('dashboardContent').innerHTML='<div class="grid">'+metric('Bevétel',fmt(inc),'positive')+metric(allocated?'Elhatárolt kiadás':'Kiadás',fmt(out),'negative')+metric(allocated?'Bevétel mínusz havi költség':'Havi egyenleg',fmt(net),net>=0?'positive':'negative')+metric(allocated?'Maradvány a bevétel %-ában':'Megtakarítási ráta',rate===null?'—':rate+'%')+'</div><div class="two"><div class="card"><h2>Bevétel / kiadás</h2>'+ring([['Bevétel',inc,palette[1]],['Kiadás',out,palette[0]]],fmt(net),allocated?'Maradvány':'Egyenleg')+'</div><div class="card"><h2>Költési kategóriák</h2>'+ring(cats,fmt(out),'Összes kiadás')+'</div></div>'+annualCard(month,allocated,transactions,profile)+comparisonCard(month,allocated,transactions);
+$('transactions').innerHTML='<div class="card"><div class="row"><h2>Tranzakciók</h2><button id="backup">Teljes JSON-mentés</button></div>'+txTable(rows,true)+'</div>';
+const total=sum(assets);$('savings').innerHTML='<div class="two"><div class="card"><small>Nyilvántartott megtakarítások</small><div class="metric">'+fmt(total)+'</div><p class="muted">Kézzel rögzített aktuális értékek, a havi egyenlegtől függetlenül.</p><button class="primary" id="addAsset">＋ Megtakarítás</button></div><div class="card"><h2>Eszközmegoszlás</h2>'+ring(grouped(assets,'type').map((x,i)=>[...x,palette[i%palette.length]]),fmt(total),'Összes érték')+'</div></div><div class="card"><h2>Eszközök</h2>'+(assets.length?'<div class="tablewrap"><table><thead><tr><th>Név</th><th>Típus</th><th>Értékelés</th><th>Érték</th><th>Művelet</th></tr></thead><tbody>'+assets.map(a=>'<tr><td>'+esc(a.name)+(profile==='both'?' <small>('+ownerName(a)+')</small>':'')+'</td><td>'+esc(a.type)+'</td><td>'+esc(a.date)+'</td><td>'+fmt(a.amount)+'</td><td><div class="actions"><button data-asset-edit="'+esc(a.id)+'">Szerkesztés</button><button data-asset-delete="'+esc(a.id)+'">Törlés</button></div></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Még nincs rögzített megtakarítás.</div>')+'</div>';
 }
 const tx=$('txForm'),af=$('assetForm');
-function setCats(value){tx.elements.category.replaceChildren(...categories[tx.elements.type.value].map(c=>new Option(c,c)));if(value)tx.elements.category.value=value}
 tx.elements.type.addEventListener('change',()=>setCats());
-function openTx(t){if(locked||saving)return;tx.reset();tx.elements.id.value=t?.id||'';tx.elements.type.value=t?.type||'expense';setCats(t?.category);tx.elements.date.value=t?.date||today();tx.elements.amount.value=t?.amount??'';tx.elements.description.value=t?.description||'';$('txDialog').showModal()}
-function openAsset(a){if(locked||saving)return;af.reset();af.elements.id.value=a?.id||'';af.elements.name.value=a?.name||'';af.elements.type.value=a?.type||'Bankszámla';af.elements.amount.value=a?.amount??'';af.elements.date.value=a?.date||today();$('assetDialog').showModal()}
-async function saveForm(form,collection,dialog){const v=Object.fromEntries(new FormData(form));v.amount=Number(v.amount);if(!Number.isSafeInteger(v.amount)||v.amount<(collection==='assets'?0:1))return;const name=collection==='assets'?'name':'description';v[name]=v[name].trim();if(!v[name]){form.elements[name].focus();return}v.id=v.id||(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random());const next={...state,[collection]:[...state[collection].filter(x=>x.id!==v.id),v]};if(await commit(next))$(dialog).close()}
+function updateAllocation() {
+  const expense = tx.elements.type.value === 'expense';
+  const enabled = expense && $('allocate').checked;
+  $('allocationBox').hidden = !expense;
+  $('allocationFields').hidden = !enabled;
+  const start = $('firstMonth'), count = $('monthCount');
+  start.disabled = count.disabled = !enabled;
+  const first = monthIndex(start.value);
+  const months = count.valueAsNumber, amount = tx.elements.amount.valueAsNumber;
+  count.max = Number.isFinite(first) ? monthIndex('9999-12') - first + 1 : 119988;
+  const preview = $('allocationPreview');
+  preview.textContent = '';
+  if (!enabled || !start.value || !start.validity.valid || !count.validity.valid ||
+      !Number.isFinite(amount) || amount < 0.01) return;
+  const remainder = Math.round(amount * (Number.isInteger(amount) ? 1 : 100)) % months;
+  function range(offset, length) {
+    const from = monthLabel(first + offset), to = monthLabel(first + offset + length - 1);
+    return (length === 1 ? from : from + ' – ' + to) + ' · ' + fmt(share(amount, months, offset)) + '/hó';
+  }
+  preview.textContent = [remainder && range(0, remainder), range(remainder, months - remainder)].filter(Boolean).join(' | ');
+}
+$('profile').onchange = render;
+$('basis').onchange = render;
+tx.addEventListener('input', event => {
+  if (event.target === $('allocate') && $('allocate').checked && !$('firstMonth').value)
+    $('firstMonth').value = tx.elements.date.value.slice(0,7);
+  updateAllocation();
+});
+function openTx(t){if(locked||saving)return;tx.reset();setFormOwner(tx,t);tx.elements.id.value=t?.id||'';tx.elements.type.value=t?.type||'expense';setCats(t?.categoryId);tx.elements.date.value=t?.date||today();tx.elements.amount.value=t?.amount??'';tx.elements.description.value=t?.description||'';tx.elements.note.value=(t && state.bankRows?.find(r=>r.transactionId===t.id)?.note)??t?.note??'';$('allocate').checked=!!t?.allocation;
+$('firstMonth').value=t?.allocation?.start||'';
+$('monthCount').value=t?.allocation?.months??'';
+updateAllocation();
+$('txDialog').showModal()}
+function openAsset(a){if(locked||saving)return;af.reset();setFormOwner(af,a);af.elements.id.value=a?.id||'';af.elements.name.value=a?.name||'';af.elements.type.value=a?.type||'Bankszámla';af.elements.amount.value=a?.amount??'';af.elements.date.value=a?.date||today();$('assetDialog').showModal()}
+async function saveForm(form,collection,dialog){const v=Object.fromEntries(new FormData(form));v.amount=Number(v.amount);if(!Number.isFinite(v.amount)||v.amount<(collection==='assets'?0:0.01))return;const name=collection==='assets'?'name':'description';v[name]=v[name].trim();if(!v[name]){form.elements[name].focus();return}v.id=v.id||(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random());if(collection==='transactions'){if(v.type==='expense' && $('allocate').checked) v.allocation={start:$('firstMonth').value,months:$('monthCount').valueAsNumber};v.categoryId=v.category;v.category=categoryMap.get(v.categoryId).name}const next={...state,[collection]:[...state[collection].filter(x=>x.id!==v.id),v]};if(collection==='transactions' && state.bankRows?.some(r=>r.transactionId===v.id)){next.bankRows=state.bankRows.map(r=>r.transactionId===v.id?{...r,note:v.note}:r);delete v.note}if(await commit(next))$(dialog).close()}
 tx.addEventListener('submit',e=>{e.preventDefault();saveForm(tx,'transactions','txDialog')});af.addEventListener('submit',e=>{e.preventDefault();saveForm(af,'assets','assetDialog')});
 $('add').onclick=()=>openTx();$('month').onchange=render;
-const titles={dashboard:'Pénzügyi áttekintés',transactions:'Tranzakciók',savings:'Megtakarítások',import:'Banki import'};
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.page){for(const p of Object.keys(titles))$(p).hidden=p!==d.page;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));$('heading').textContent=titles[d.page]}if(d.close)$(d.close).close();if(d.edit)openTx(state.transactions.find(t=>t.id===d.edit));if(d.assetEdit)openAsset(state.assets.find(a=>a.id===d.assetEdit));if(d.delete&&!locked&&!saving&&confirm('Törlöd ezt a tranzakciót?'))commit({...state,transactions:state.transactions.filter(t=>t.id!==d.delete)});if(d.assetDelete&&!locked&&!saving&&confirm('Törlöd ezt a megtakarítást?'))commit({...state,assets:state.assets.filter(a=>a.id!==d.assetDelete)});if(b.id==='addAsset')openAsset();if(b.id==='backup'&&!locked&&!saving){const url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='noctis-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}});
-load();
-</script></body></html>
+const titles={categories:'Kategóriák',dashboard:'Pénzügyi áttekintés',transactions:'Tranzakciók',savings:'Megtakarítások',import:'Banki import'};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.page){for(const p of Object.keys(titles))$(p).hidden=p!==d.page;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));$('heading').textContent=titles[d.page]}if(d.close)$(d.close).close();if(d.edit)openTx(state.transactions.find(t=>t.id===d.edit));if(d.assetEdit)openAsset(state.assets.find(a=>a.id===d.assetEdit));if(d.delete&&!locked&&!saving&&confirm('Törlöd ezt a tranzakciót?'))commit(withoutTransactions(new Set([d.delete])));if(d.assetDelete&&!locked&&!saving&&confirm('Törlöd ezt a megtakarítást?'))commit({...state,assets:state.assets.filter(a=>a.id!==d.assetDelete)});if(b.id==='addAsset')openAsset();if(b.id==='backup'&&!locked&&!saving){const url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='noctis-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}});
+</script><script src="/category-ui.js"></script><script src="/bank-ui.js"></script><script>load();</script></body></html>

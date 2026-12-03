@@ -32,6 +32,24 @@ class NoctisTest(unittest.TestCase):
         self.root = Path(directory.name).resolve()
         self.db = self.root / "noctis.db"
 
+    def test_allocation_round_trip_and_validation(self):
+        state = app.with_categories(EXAMPLE)
+        row = state["transactions"][0]
+        row.update(amount=60000, allocation={"start": "2026-12", "months": 4})
+        initialize(self.db)
+        save_state(self.db, 0, state)
+        source = self.root / "export.json"
+        source.write_text(json.dumps(read_state(self.db)["state"]), encoding="utf-8")
+        restored = self.root / "restore.db"
+        import_export(restored, source)
+        self.assertEqual(read_state(restored)["state"], state)
+        self.assertEqual(read_state(backup(self.db, self.root)), read_state(restored))
+        for start, months in [("2026-13", 4), ("2026-12", 0), ("9999-12", 2), ("2026-12", True)]:
+            row["allocation"] = {"start": start, "months": months}
+            with self.subTest(start=start, months=months), self.assertRaises(ValueError):
+                save_state(self.db, 1, state)
+        self.assertEqual(read_state(self.db), read_state(restored))
+
     def test_import_backup_and_no_overwrite(self):
         source = self.root / "old.json"
         source.write_text(json.dumps(EXAMPLE, ensure_ascii=False), encoding="utf-8-sig")
@@ -49,6 +67,51 @@ class NoctisTest(unittest.TestCase):
         second = backup(self.db, self.root / "backups")
         self.assertNotEqual(first, second)
         self.assertEqual(read_state(first), read_state(self.db))
+
+    def test_category_migration_reassignment_and_restore(self):
+        initialize(self.db)
+        save_state(self.db, 0, EXAMPLE)
+        state = app.with_categories(read_state(self.db)["state"])
+        original = state["transactions"][0]
+        parent = next(c for c in state["categories"] if c["id"] == original["categoryId"])
+        self.assertEqual(parent["name"], original["category"])
+        child = dict(parent, id="dairy", name="Tejtermék", parent=parent["id"], color="#003399")
+        state["categories"].append(child)
+        state["transactions"] = [dict(original, categoryId="dairy", category=child["name"])]
+        parent["archived"] = True
+        save_state(self.db, 1, state)
+        self.assertEqual(read_state(self.db)["state"], state)
+        self.assertEqual(state["transactions"][0]["amount"], EXAMPLE["transactions"][0]["amount"])
+        with self.assertRaises(Conflict):
+            save_state(self.db, 2, EXAMPLE)
+        with self.assertRaises(Conflict):
+            save_state(self.db, 1, dict(state, transactions=[]))
+        export = self.root / "categories.json"
+        export.write_text(json.dumps(state), encoding="utf-8")
+        restored = self.root / "restored.db"
+        self.assertTrue(import_export(restored, export))
+        self.assertEqual(read_state(restored)["state"], state)
+        self.assertFalse(import_export(restored, export))
+
+    def test_invalid_hierarchy_and_references_are_atomic(self):
+        initialize(self.db)
+        state = app.with_categories(EXAMPLE)
+        save_state(self.db, 0, state)
+        before = read_state(self.db)
+        for mutation in ("cycle", "cross_type", "unknown", "invalid_color"):
+            invalid = json.loads(json.dumps(state))
+            category = invalid["categories"][0]
+            if mutation == "cycle":
+                category["parent"] = category["id"]
+            elif mutation == "cross_type":
+                category["parent"] = invalid["categories"][-1]["id"]
+            elif mutation == "unknown":
+                invalid["transactions"][0]["categoryId"] = "missing"
+            else:
+                category["color"] = "not-a-color"
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                save_state(self.db, 1, invalid)
+            self.assertEqual(read_state(self.db), before)
 
     def test_invalid_export_does_not_create_database(self):
         source = self.root / "invalid.json"

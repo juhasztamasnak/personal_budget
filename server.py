@@ -1,5 +1,10 @@
 """Local NOCTIS server and database maintenance commands."""
+from categories import validate_catalog, with_categories
+from cib_import import read_report
+from decimal import Decimal
+
 import argparse
+import errno
 from contextlib import closing
 from datetime import date
 from hashlib import sha256
@@ -7,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import sqlite3
+import socket
 import tempfile
 import webbrowser
 
@@ -25,10 +31,23 @@ class RequestRejected(Exception):
 
 
 def validate(state):
-    if not isinstance(state, dict) or set(state) != {"transactions", "assets"}:
+    if not isinstance(state, dict) or set(state) - {"bankRows", "bankAliases", "bankRules"} not in ({"transactions", "assets"}, {"transactions", "assets", "categories"}):
         raise ValueError("A JSON-exportból hiányzik a tranzakciók vagy megtakarítások listája.")
+    aliases = state.get("bankAliases", {})
+    rules = state.get("bankRules", [])
+    if not isinstance(rules, list):
+        raise ValueError("Érvénytelen szabálylista.")
+    for rule in rules:
+        if (not isinstance(rule, dict) or rule.get("owner") not in ("tomi", "timi")
+                or not isinstance(rule.get("text"), str) or not rule["text"].strip() or len(rule["text"]) > 160
+                or "cents" not in rule or (rule["cents"] is not None and
+                    (type(rule["cents"]) is not int or not 0 < abs(rule["cents"]) <= 10**14))
+                or not isinstance(rule.get("categoryId"), str) or not rule["categoryId"]):
+            raise ValueError("Érvénytelen besorolási szabály.")
+    if not isinstance(aliases, dict) or any(not isinstance(v, str) or not 1 <= len(v) <= 160 for v in aliases.values()):
+        raise ValueError("Érvénytelen szolgáltatónév.")
     for collection, fields, minimum in (
-        ("transactions", {"id", "type", "date", "category", "description"}, 1),
+        ("transactions", {"id", "type", "date", "category", "description"}, 0.01),
         ("assets", {"id", "name", "type", "date"}, 0),
     ):
         if not isinstance(state[collection], list):
@@ -37,17 +56,45 @@ def validate(state):
         for row in state[collection]:
             if (
                 not isinstance(row, dict)
+                or not isinstance(row.get("note", ""), str) or len(row.get("note", "")) > 500
                 or not fields.issubset(row)
                 or any(not isinstance(row[key], str) or not row[key].strip() for key in fields)
-                or type(row.get("amount")) is not int
+                or type(row.get("amount")) not in ((int, float) if collection == "transactions" else (int,))
                 or not minimum <= row["amount"] <= 10**12
+                or Decimal(str(row["amount"])).as_tuple().exponent < -2
+                or row.get("owner", "tomi") not in ("tomi", "timi")
                 or row["id"] in ids
                 or (collection == "transactions" and row["type"] not in ("expense", "income"))
             ):
                 raise ValueError("Érvénytelen vagy ismétlődő tétel a mentésben.")
             if date.fromisoformat(row["date"]).isoformat() != row["date"]:
                 raise ValueError("Érvénytelen dátum a mentésben.")
+            if "allocation" in row:
+                allocation = row["allocation"]
+                if (collection != "transactions" or row["type"] != "expense"
+                        or not isinstance(allocation, dict) or set(allocation) != {"start", "months"}
+                        or not isinstance(allocation["start"], str) or type(allocation["months"]) is not int):
+                    raise ValueError("Érvénytelen elhatárolás.")
+                first = date.fromisoformat(allocation["start"] + "-01")
+                remaining = (9999 - first.year) * 12 + 13 - first.month
+                if first.isoformat()[:7] != allocation["start"] or not 1 <= allocation["months"] <= remaining:
+                    raise ValueError("Érvénytelen elhatárolási időszak.")
             ids.add(row["id"])
+    seen = set()
+    if not isinstance(state.get("bankRows", []), list):
+        raise ValueError("Érvénytelen importnapló.")
+    for row in state.get("bankRows", []):
+        if (not isinstance(row, dict)
+                or not isinstance(row.get("note", ""), str) or len(row.get("note", "")) > 500
+                or any(not isinstance(row.get(k), str) for k in ("id", "date", "kind", "memo", "party"))
+                or row["id"] in seen or type(row.get("cents")) is not int
+                or row.get("owner") not in ("tomi", "timi")
+                or row.get("decision") not in ("pending", "booked", "own", "skip", "existing", "discarded")
+                or date.fromisoformat(row["date"]).isoformat() != row["date"]):
+            raise ValueError("Érvénytelen importált sor.")
+        seen.add(row["id"])
+    if "categories" in state:
+        validate_catalog(state)
 
 
 def initialize(path):
@@ -62,8 +109,12 @@ def connect(path):
 
 def read_state(path):
     with closing(connect(path)) as db:
+        db.execute("BEGIN")
         revision, payload = db.execute("SELECT revision, payload FROM budget WHERE id = 1").fetchone()
+        catalog = db.execute("SELECT payload FROM category_catalog WHERE id=1").fetchone()
     state = json.loads(payload)
+    if catalog:
+        state["categories"] = json.loads(catalog[0])
     validate(state)
     return {"revision": revision, "state": state}
 
@@ -76,11 +127,23 @@ def encode_state(state):
     return payload
 
 
+def store_catalog(db, state, payload):
+    if "categories" not in state:
+        if db.execute("SELECT 1 FROM category_catalog").fetchone():
+            raise Conflict()
+        return payload
+    db.execute("INSERT OR REPLACE INTO category_catalog(id, payload) VALUES(1, ?)",
+               (json.dumps(state["categories"], ensure_ascii=False),))
+    return json.dumps({k: v for k, v in state.items() if k != "categories"}, ensure_ascii=False)
+
+
 def save_state(path, revision, state):
     if type(revision) is not int or not 0 <= revision < 2**63 - 1:
         raise ValueError("Érvénytelen adatverzió.")
     payload = encode_state(state)
     with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        payload = store_catalog(db, state, payload)
         updated = db.execute(
             "UPDATE budget SET payload = ?, revision = revision + 1 WHERE id = 1 AND revision = ?",
             (payload, revision),
@@ -97,6 +160,7 @@ def import_legacy(path, payload):
         previous = db.execute("SELECT digest FROM legacy_import WHERE id = 1").fetchone()
         if previous == (digest,):
             return False
+        payload = store_catalog(db, json.loads(payload), payload)
         updated = db.execute(
             """UPDATE budget SET payload = ?, revision = 1
                WHERE id = 1 AND revision = 0 AND payload = ?""",
@@ -171,8 +235,14 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed():
             return
         try:
-            if self.path == "/":
+            if self.path.partition("?")[0] == "/":
                 self.respond(200, (ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+            elif self.path in ("/category-ui.js", "/bank-ui.js"):
+                self.respond(200, (ROOT / self.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
+            elif self.path == "/api/catalog-state":
+                result = read_state(self.server.database)
+                result["state"] = with_categories(result["state"])
+                self.send_json(200, result)
             elif self.path == "/api/state":
                 self.send_json(200, read_state(self.server.database))
             else:
@@ -194,6 +264,18 @@ class Handler(BaseHTTPRequestHandler):
         self.write_state("/api/state")
 
     def do_POST(self):
+        if self.path == "/api/cib-preview":
+            if not self.allowed():
+                return
+            try:
+                rows = read_report(self.read_body())
+            except RequestRejected:
+                return
+            except ValueError as exc:
+                self.send_json(400, {"error": str(exc)})
+                return
+            self.send_json(200, {"rows": rows})
+            return
         self.write_state("/api/migrate")
 
     def write_state(self, route):
@@ -228,8 +310,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, result)
 
 
+class LocalServer(ThreadingHTTPServer):
+    allow_reuse_address = False
+    allow_reuse_port = False
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def make_server(path, port):
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = LocalServer(("127.0.0.1", port), Handler)
     server.database = path
     return server
 
@@ -238,7 +330,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command")
     serve = commands.add_parser("serve")
-    serve.add_argument("--port", type=int, default=DEFAULT_PORT)
+    serve.add_argument("--port", type=int)
     serve.add_argument("--open-browser", action="store_true")
     migrate = commands.add_parser("import-json")
     migrate.add_argument("source", type=Path)
@@ -254,7 +346,16 @@ def main():
         elif args.command == "backup":
             print(backup(DATABASE, ROOT / "backups"))
         else:
-            with make_server(DATABASE, getattr(args, "port", DEFAULT_PORT)) as server:
+            port = getattr(args, "port", None)
+            try:
+                listener = make_server(DATABASE, DEFAULT_PORT if port is None else port)
+            except OSError as error:
+                occupied = error.errno == errno.EADDRINUSE or getattr(error, "winerror", None) in (10013, 10048)
+                if port is not None or not occupied:
+                    raise
+                listener = make_server(DATABASE, 0)
+                print("A 8001-es port foglalt. A NOCTIS az alább kiírt címen indul.", flush=True)
+            with listener as server:
                 initialize(DATABASE)
                 initial_revision = read_state(DATABASE)["revision"]
                 if initial_revision:
