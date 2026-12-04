@@ -80,5 +80,19 @@ function renderFood() {
   for (const receipt of receipts) for (const item of receipt.tetelek)
     totals.set(item.kategoria,(totals.get(item.kategoria)||0)+item.osszeg);
   $('foodTotals').innerHTML = receipts.length ? '<p>'+receipts.length+' nyugta · Összesen '+fmt(receipts.reduce((s,r)=>s+r.vegosszeg,0))+'</p>'+[...totals].sort((a,b)=>b[1]-a[1]).map(([category,total])=>'<div class="food-total"><span>'+esc(category)+'</span><strong>'+fmt(total)+'</strong></div>').join('') : 'Ebben a hónapban még nincs mentett nyugta.';
-  $('foodHistory').innerHTML = receipts.slice().sort((a,b)=>b.datum.localeCompare(a.datum)).map(r=>'<details><summary>'+esc(r.datum)+' · '+esc(r.bolt)+' · '+fmt(r.vegosszeg)+'</summary>'+r.tetelek.map(i=>'<div class="food-total"><span>'+esc(i.nev)+' · '+esc(i.kategoria)+'</span><span>'+fmt(i.osszeg)+'</span></div>').join('')+'</details>').join('');
+  const history = $('foodHistory');
+  const sorted = receipts.slice().sort((a,b)=>b.datum.localeCompare(a.datum));
+  history.innerHTML = sorted.map(r=>'<details><summary>'+esc(r.datum)+' · '+esc(r.bolt)+' · '+fmt(r.vegosszeg)+'</summary>'+r.tetelek.map(i=>'<div class="food-total"><span>'+esc(i.nev)+' · '+esc(i.kategoria)+'</span><span>'+fmt(i.osszeg)+'</span></div>').join('')+'<button type="button" class="delete-receipt">Nyugta törlése</button></details>').join('');
+  history.querySelectorAll('.delete-receipt').forEach((button, index) => {
+    const receipt = sorted[index];
+    button.onclick = async () => {
+      if (locked || saving) return;
+      if (!confirm('Törlöd ezt a nyugtát az összes tételével együtt?\n' + receipt.datum + ' · ' + receipt.bolt + ' · ' + fmt(receipt.vegosszeg))) return;
+      const position = state.receipts.indexOf(receipt);
+      if (position < 0) return;
+      const remaining = state.receipts.slice();
+      remaining.splice(position, 1);
+      if (await commit({...state, receipts:remaining})) receiptMessage('Nyugta törölve.');
+    };
+  });
 }

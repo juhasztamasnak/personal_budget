@@ -91,4 +91,6 @@ A sprintet 2026. december 4-én felhasználói jóváhagyással lezártuk.
 
 Az **Élelmiszer-megoszlás** menüben a nyugtafotóból külső AI-val kiolvasott JSON illeszthető be. Az előnézetben javíthatók a terméknevek, összegek és kategóriák. Mentéskor a tételek összegének egyeznie kell a nyugta végösszegével. Az oldal a kiválasztott hónap kategóriabontását és nyugtáit mutatja. A nyugták a banki és Splitwise-tételektől függetlenül kerülnek az adatbázisba.
 
+A **Mentett nyugták** listában a lenyitott nyugta megerősítés után törölhető. A havi kategóriabontás törléskor azonnal frissül.
+
 A sprintet 2026. december 4-én felhasználói jóváhagyással lezártuk.
