@@ -263,7 +263,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path.partition("?")[0] == "/":
                 self.respond(200, (ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
-            elif self.path in ("/category-ui.js", "/bank-ui.js", "/splitwise-ui.js", "/receipt-ui.js"):
+            elif self.path in ("/category-ui.js", "/bank-ui.js", "/splitwise-ui.js", "/receipt-ui.js", "/monthly-report.js"):
                 self.respond(200, (ROOT / self.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
             elif self.path == "/api/catalog-state":
                 result = read_state(self.server.database)
