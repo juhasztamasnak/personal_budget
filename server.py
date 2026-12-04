@@ -1,6 +1,7 @@
 """Local NOCTIS server and database maintenance commands."""
 from categories import validate_catalog, with_categories
 from cib_import import read_report
+from splitwise_import import read_splitwise, validate_rows
 from decimal import Decimal
 
 import argparse
@@ -14,6 +15,7 @@ from pathlib import Path
 import sqlite3
 import socket
 import tempfile
+import threading
 import webbrowser
 
 ROOT = Path(__file__).resolve().parent
@@ -31,8 +33,9 @@ class RequestRejected(Exception):
 
 
 def validate(state):
-    if not isinstance(state, dict) or set(state) - {"bankRows", "bankAliases", "bankRules"} not in ({"transactions", "assets"}, {"transactions", "assets", "categories"}):
+    if not isinstance(state, dict) or set(state) - {"bankRows", "bankAliases", "bankRules", "splitwiseRows"} not in ({"transactions", "assets"}, {"transactions", "assets", "categories"}):
         raise ValueError("A JSON-exportból hiányzik a tranzakciók vagy megtakarítások listája.")
+    validate_rows(state.get("splitwiseRows", []))
     aliases = state.get("bankAliases", {})
     rules = state.get("bankRules", [])
     if not isinstance(rules, list):
@@ -203,7 +206,9 @@ def backup(path, directory):
 
 def automatic_backup(path):
     try:
-        print(f"SQLite mentés: {backup(path, ROOT / 'backups')}", flush=True)
+        result = backup(path, ROOT / "backups")
+        print(f"SQLite mentés: {result}", flush=True)
+        return result
     except (OSError, sqlite3.Error, ValueError) as error:
         print(f"Az automatikus mentés sikertelen: {error}", flush=True)
 
@@ -237,7 +242,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path.partition("?")[0] == "/":
                 self.respond(200, (ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
-            elif self.path in ("/category-ui.js", "/bank-ui.js"):
+            elif self.path in ("/category-ui.js", "/bank-ui.js", "/splitwise-ui.js"):
                 self.respond(200, (ROOT / self.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
             elif self.path == "/api/catalog-state":
                 result = read_state(self.server.database)
@@ -264,11 +269,16 @@ class Handler(BaseHTTPRequestHandler):
         self.write_state("/api/state")
 
     def do_POST(self):
-        if self.path == "/api/cib-preview":
+        if self.path in ("/api/backup", "/api/shutdown"):
+            self.manage_session()
+            return
+        if self.path == "/api/cib-preview" or self.path.startswith("/api/splitwise-preview/"):
             if not self.allowed():
                 return
             try:
-                rows = read_report(self.read_body())
+                raw = self.read_body()
+                rows = (read_report(raw) if self.path == "/api/cib-preview" else
+                        read_splitwise(raw, self.path.removeprefix("/api/splitwise-preview/")))
             except RequestRejected:
                 return
             except ValueError as exc:
@@ -277,6 +287,34 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {"rows": rows})
             return
         self.write_state("/api/migrate")
+
+    def manage_session(self):
+        if not self.allowed():
+            return
+        if self.headers.get_content_type() != "application/json":
+            self.send_json(415, {"error": "JSON szükséges."})
+            return
+        server = self.server
+        stopping = self.path == "/api/shutdown"
+        with server.write_lock:
+            if server.stopping:
+                self.send_json(409, {"error": "A NOCTIS leállítása folyamatban van."})
+                return
+            try:
+                revision = read_state(server.database)["revision"]
+                path = None
+                if not stopping or revision != server.backed_up_revision:
+                    path = backup(server.database, server.backup_dir)
+                    server.backed_up_revision = read_state(path)["revision"]
+            except (OSError, sqlite3.Error, ValueError):
+                self.send_json(500, {"error": "A biztonsági másolat készítése sikertelen. Ellenőrizd a tárhelyet és a backups mappa írhatóságát, majd próbáld újra."})
+                return
+            server.stopping = stopping
+            try:
+                self.send_json(200, {"backup": str(path) if path else None})
+            finally:
+                if stopping:
+                    server.shutdown()
 
     def write_state(self, route):
         try:
@@ -293,13 +331,17 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             data = json.loads(body)
-            if route == "/api/migrate":
-                imported = import_legacy(self.server.database, encode_state(data))
-                result = {"imported": imported}
-            else:
-                if not isinstance(data, dict) or set(data) != {"revision", "state"}:
-                    raise ValueError()
-                result = {"revision": save_state(self.server.database, data["revision"], data["state"])}
+            with self.server.write_lock:
+                if self.server.stopping:
+                    self.send_json(409, {"error": "A NOCTIS leállítása folyamatban van."})
+                    return
+                if route == "/api/migrate":
+                    imported = import_legacy(self.server.database, encode_state(data))
+                    result = {"imported": imported}
+                else:
+                    if not isinstance(data, dict) or set(data) != {"revision", "state"}:
+                        raise ValueError()
+                    result = {"revision": save_state(self.server.database, data["revision"], data["state"])}
         except Conflict:
             self.send_json(409, {"error": "Az adatok megváltoztak. Töltsd újra az oldalt."})
         except (ValueError, RecursionError):
@@ -322,6 +364,10 @@ class LocalServer(ThreadingHTTPServer):
 
 def make_server(path, port):
     server = LocalServer(("127.0.0.1", port), Handler)
+    server.write_lock = threading.Lock()
+    server.stopping = False
+    server.backed_up_revision = 0
+    server.backup_dir = ROOT / "backups"
     server.database = path
     return server
 
@@ -359,7 +405,9 @@ def main():
                 initialize(DATABASE)
                 initial_revision = read_state(DATABASE)["revision"]
                 if initial_revision:
-                    automatic_backup(DATABASE)
+                    copy = automatic_backup(DATABASE)
+                    if copy:
+                        server.backed_up_revision = read_state(copy)["revision"]
                 url = f"http://127.0.0.1:{server.server_port}/"
                 print(f"NOCTIS: {url}", flush=True)
                 if getattr(args, "open_browser", False):
@@ -372,7 +420,7 @@ def main():
                 try:
                     server.serve_forever()
                 except KeyboardInterrupt:
-                    if read_state(DATABASE)["revision"] != initial_revision:
+                    if read_state(DATABASE)["revision"] != server.backed_up_revision:
                         automatic_backup(DATABASE)
     except Conflict:
         parser.exit(1, "Az adatbázist már használták. Az import nem ír felül adatokat.\n")

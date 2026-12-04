@@ -1,4 +1,6 @@
 import http.client
+from email.message import Message
+import shutil
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 import json
@@ -163,6 +165,39 @@ class NoctisTest(unittest.TestCase):
             {"revision": 1, "state": EXAMPLE},
             {"revision": 2, "state": updated},
         ])
+
+    def test_session_backup_shutdown_and_restore(self):
+        initialize(self.db)
+        with make_server(self.db, 0) as server:
+            server.backup_dir = self.root / "backups"
+            handler = object.__new__(app.Handler)
+            handler.server = server
+            handler.headers = Message()
+            handler.headers["Host"] = f"127.0.0.1:{server.server_port}"
+            handler.headers["Content-Type"] = "application/json"
+            replies = []
+            handler.send_json = lambda status, data: replies.append((status, data))
+            handler.path = "/api/backup"
+            handler.do_POST()
+            self.assertEqual(replies[-1][0], 200)
+            first = Path(replies[-1][1]["backup"])
+            self.assertEqual(read_state(first)["revision"], 0)
+
+            save_state(self.db, 0, EXAMPLE)
+            handler.path = "/api/shutdown"
+            with patch.object(server, "shutdown") as stop:
+                with patch.object(app, "backup", side_effect=OSError("disk full")):
+                    handler.do_POST()
+                self.assertEqual(replies[-1][0], 500)
+                self.assertFalse(server.stopping)
+                stop.assert_not_called()
+                handler.do_POST()
+                stop.assert_called_once()
+            self.assertEqual(replies[-1][0], 200)
+            restored = self.root / "restored.db"
+            shutil.copyfile(replies[-1][1]["backup"], restored)
+            initialize(restored)
+            self.assertEqual(read_state(restored), {"revision": 1, "state": EXAMPLE})
 
     def test_http_and_persistence(self):
         initialize(self.db)

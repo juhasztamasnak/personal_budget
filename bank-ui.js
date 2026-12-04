@@ -7,7 +7,9 @@ const providerEdits = new Map(), noteEdits = new Map();
 function pickBox(group, row) {
   const all = !row;
   const label = all ? 'Összes kijelölése' : 'Kijelölés: '+(row.name || row.date+' · '+(row.description || row.kind));
-  return '<input type="checkbox" aria-label="'+esc(label)+'" title="'+esc(label)+'" data-pick="'+group+'" '+
+  const split = group === 'transactions' && row?.splitId ? ' data-split-id="'+esc(row.splitId)+'"' : '';
+  const virtual = group === 'transactions' && row?.virtual ? ' data-virtual' : '';
+  return '<input'+split+virtual+' type="checkbox" aria-label="'+esc(label)+'" title="'+esc(label)+'" data-pick="'+group+'" '+
     (all ? 'data-all' : 'value="'+esc(row.id)+'"')+'>';
 }
 function pickButton(group,label) {
@@ -46,12 +48,15 @@ function withoutTransactions(ids) {
 document.addEventListener('click',async e=>{
   const group=e.target.closest('button')?.dataset.pickedAction;
   if (!group || locked || saving || bankBusy) return;
-  const ids=new Set(pickRows(group).filter(r=>r.checked).map(r=>r.value));
+  const selected=pickRows(group).filter(r=>r.checked);
+  const ids=new Set(selected.filter(r=>!r.hasAttribute('data-virtual')).map(r=>r.value));
+  const splitIds=new Set(selected.map(r=>r.dataset.splitId).filter(Boolean));
   const discard=group==='pending';
   const preview=discard && bankPreview!==null;
   const message=preview ? 'Kihagyod a kijelölt sorokat ebből az előnézetből?' :
     discard ? 'Elveted a kijelölt banki tételeket? A későbbi import is kihagyja őket.' : 'Törlöd a kijelölt tranzakciókat?';
-  if (!ids.size || !confirm(ids.size+' tétel · '+message)) return;
+  const details=splitIds.size ? ' A kijelölt Splitwise-vásárlások mindkét fél nézetéből törlődnek, a hozzájuk könyvelt tranzakcióval együtt.' : '';
+  if (!selected.length || !confirm(selected.length+' tétel · '+message+details)) return;
   if (preview) {
     bankPreview=bankPreview.filter(r=>!ids.has(r.id));
     for (const id of ids) { bankChoices.delete(id); noteEdits.delete(id); }
@@ -64,8 +69,9 @@ document.addEventListener('click',async e=>{
   } else {
     const txIds=group==='booked' ? new Set(state.bankRows.filter(r=>ids.has(r.id)).map(r=>r.transactionId)) : ids;
     next=withoutTransactions(txIds);
+    if (splitIds.size) next.splitwiseRows=state.splitwiseRows.filter(r=>!splitIds.has(r.id));
   }
-  if (await commit(next)) status(ids.size+(discard?' tétel elvetve.':' tranzakció törölve.'));
+  if (await commit(next)) status(selected.length+(discard?' tétel elvetve.':' tranzakció törölve.'));
 });
 
 function providerInfo(row) {
@@ -110,7 +116,7 @@ function bankRules() {
 const ruleText = text => text.trim().toLocaleLowerCase('hu').replace(/\s+/g,' ');
 
 function suggestion(row) {
-  if (existingMatches(row).length) return 'pending';
+  if (existingMatches(row).length || availableSplits(row).some(r=>!r.links[row.owner])) return 'pending';
   if (row.party && (state.bankRows || []).some(r => r.party === row.party &&
       r.owner === row.owner && r.decision === 'own')) return 'own';
   const targets = new Set(bankRules().filter(rule => rule.owner === row.owner &&
@@ -179,12 +185,13 @@ function renderBank() {
     const matches = existingMatches(r);
     const options = [['pending','Tisztázandó'], ['own','Saját számlák közötti átvezetés'],
       ['skip','Kimutatásból kihagyva']];
+    for (const split of availableSplits(r)) options.push(['split/'+split.id,'Splitwise · '+split.description+' · '+split.date]);
     for (const t of matches) options.push(['match/'+t.id,'Már rögzítve · '+t.description]);
     if (suggestion(r) === 'sport') options.push(['sport','Sport (új kategória)']);
     for (const c of state.categories.filter(c => bankCategoryAvailable(c) && c.type === bankType(r)))
       options.push(['cat/'+c.id, categoryLabel(c)]);
     return heading+'<tr><td>'+pickBox('pending',r)+'</td><td>'+esc(r.date)+'</td><td>'+esc(r.kind)+'<details><summary>Közlemény</summary><span style="white-space:pre-line">'+esc(r.memo || 'Nincs közlemény')+'</span></details>'+
-      (matches.length ? '<small>Egyező dátumú és összegű rögzített tétel</small>' : '')+'</td><td>'+fmt(r.cents/100)+
+      (availableSplits(r).length ? '<small>Lehetséges Splitwise-egyezés</small>' : '')+(matches.length ? '<small>Egyező dátumú és összegű rögzített tétel</small>' : '')+'</td><td>'+fmt(r.cents/100)+
       '</td>'+annotationCells(r)+'<td><select aria-label="Besorolás" data-bank-id="'+esc(r.id)+'">'+options.map(o=>bankOption(...o,choice)).join('')+'</select></td></tr>';
   }).join('');
   $('bankReview').innerHTML = renderRules()+'<div class="row"><h2>'+title+'</h2><span>'+count+'</span></div>'+
@@ -193,10 +200,11 @@ function renderBank() {
     (rows.length ? pickButton('pending',bankPreview?'Kijelöltek kihagyása az előnézetből':'Kijelöltek elvetése')+'<div class="tablewrap"><table><thead><tr><th>'+pickBox('pending')+'</th><th>Dátum</th><th>Banki tétel</th><th>Összeg</th><th>Szolgáltató / partner</th><th>Megjegyzés</th><th>Besorolás</th></tr></thead><tbody>'+table+'</tbody></table></div>' : '')+
     '<div class="row">'+(rows.length ? '<button class="primary" id="bankSave">'+(bankPreview ? 'Import mentése' : 'Besorolások mentése')+'</button>' : '')+
     (bankPreview ? '<button id="bankCancel">Előnézet elvetése mentés nélkül</button>' : '')+'</div>'+
-    (!bankPreview && history.length ? '<details><summary>Feldolgozott banki tételek ('+history.length+')</summary>'+
+    (!bankPreview && history.length ? '<details id="bankHistory"><summary>Feldolgozott banki tételek ('+history.length+')</summary>'+
       (bookedCount ? pickButton('booked','Kijelöltek törlése') : '')+'<div class="tablewrap"><table><thead><tr><th>'+(bookedCount ? pickBox('booked') : '')+'</th><th>Dátum</th><th>Tétel</th><th>Összeg</th><th>Szolgáltató / partner</th><th>Megjegyzés</th><th>Besorolás</th></tr></thead><tbody>'+
       history.map(r=>'<tr><td>'+(r.decision==='booked'?pickBox('booked',r):'')+'</td><td>'+esc(r.date)+'</td><td>'+esc(r.kind)+'<details><summary>Közlemény</summary>'+esc(r.memo || 'Nincs közlemény')+'</details></td><td>'+
-        fmt(r.cents/100)+'</td>'+annotationCells(r)+'<td>'+labels[r.decision]+'</td></tr>').join('')+'</tbody></table></div><button id="bankAnnotations">Szolgáltatók és megjegyzések mentése</button></details>' : '');
+        fmt(r.cents/100)+'</td>'+annotationCells(r)+'<td>'+labels[r.decision]+
+        (r.decision==='booked' ? '' : '<button type="button" data-edit-history="'+esc(r.id)+'">Szerkesztés / törlés</button>')+'</td></tr>').join('')+'</tbody></table></div><button id="bankAnnotations">Szolgáltatók és megjegyzések mentése</button></details>' : '');
 }
 
 function resetBank() {
@@ -262,6 +270,17 @@ $('bankReview').oninput = e => {
 };
 $('bankReview').onclick = async e => {
   if (bankBusy || saving || locked) return;
+  const historyId = e.target.dataset.editHistory;
+  if (historyId && !bankPreview) {
+    const row = state.bankRows.find(r => r.id === historyId && r.owner === $('bankOwner').value);
+    if (!row || !['own','skip','existing'].includes(row.decision)) return;
+    const dialog = $('bankHistoryDialog');
+    dialog.dataset.rowId = historyId;
+    dialog.querySelector('[role="alert"]').textContent = '';
+    $('bankHistoryItem').textContent = [row.date,row.kind,fmt(row.cents/100)].join(' · ');
+    dialog.showModal();
+    return;
+  }
   if (!bankPreview && ['bankClearBooked','bankDiscardPending'].includes(e.target.id)) {
     const owner = $('bankOwner').value;
     const booked = e.target.id === 'bankClearBooked';
@@ -295,12 +314,26 @@ $('bankReview').onclick = async e => {
   const annotationsOnly = e.target.id === 'bankAnnotations';
   if (!annotationsOnly && e.target.id !== 'bankSave') return;
   const log = new Map((state.bankRows || []).map(r=>[r.id,r]));
+  const splitwiseRows = canonicalSplits(state);
   const transactions = [...state.transactions], categories = [...state.categories];
   const linked = new Set([...log.values()].map(r=>r.transactionId).filter(Boolean));
   for (const row of annotationsOnly ? [] : bankItems()) {
     const choice = bankChoices.get(row.id) ?? suggestion(row);
     let decision = choice, transactionId;
-    if (choice.startsWith('match/')) {
+    if (choice.startsWith('split/')) {
+      const split=splitwiseRows.find(r=>r.id===choice.slice(6));
+      if (!split || (split.links[row.owner] && split.links[row.owner]!==row.id) ||
+          splitwiseRows.some(r=>r!==split && Object.values(r.links).includes(row.id))) {
+        $('bankMessage').textContent='Ezt a tételt már párosítottad.'; return;
+      }
+      split.links[row.owner]=row.id;
+      const c=row.cents<0 ? splitCategory(split,categories) : categories.find(c=>c.type==='income' && c.name==='Egyéb') || categories.find(c=>c.type==='income');
+      if (!c) { status('A könyveléshez hozz létre kategóriát.'); return; }
+      transactionId='cib-'+row.id;
+      transactions.push({id:transactionId,owner:row.owner,type:bankType(row),date:row.date,
+        amount:Math.abs(row.cents)/100,categoryId:c.id,category:c.name,description:split.description});
+      decision='booked';
+    } else if (choice.startsWith('match/')) {
       transactionId = choice.slice(6);
       if (linked.has(transactionId)) {
         $('bankMessage').textContent = 'Egy rögzített tételhez csak egy banki sor kapcsolható. Ellenőrizd a kiválasztást.';
@@ -336,7 +369,7 @@ $('bankReview').onclick = async e => {
   bankBusy = true;
   $('bankFile').disabled = $('bankOwner').disabled = true;
   try {
-    if (await commit({...state, categories, transactions, bankAliases, bankRows:[...log.values()]})) {
+    if (await commit({...state, splitwiseRows, categories, transactions, bankAliases, bankRows:[...log.values()]})) {
       if (annotationsOnly) {
         providerEdits.clear();
         noteEdits.clear();
@@ -347,5 +380,20 @@ $('bankReview').onclick = async e => {
   } finally {
     bankBusy = false;
     $('bankFile').disabled = $('bankOwner').disabled = false;
+  }
+};
+
+$('cancelHistoryDelete').onclick = () => $('bankHistoryDialog').close();
+$('confirmHistoryDelete').onclick = async () => {
+  const dialog = $('bankHistoryDialog');
+  const id = dialog.dataset.rowId;
+  const row = state.bankRows?.find(r => r.id === id && r.owner === $('bankOwner').value);
+  if (!row || !['own','skip','existing'].includes(row.decision) || saving || locked) return;
+  const next = {...state, bankRows:state.bankRows.filter(r => r.id !== id)};
+  if (await commit(next)) {
+    noteEdits.delete(id);
+    dialog.close();
+    if ($('bankHistory')) $('bankHistory').open = true;
+    $('bankMessage').textContent = 'A banki sor törölve.';
   }
 };

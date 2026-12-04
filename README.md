@@ -6,7 +6,7 @@ Magyar nyelvű pénzügyi dashboard HUF-alapú tranzakciók és megtakarítások
 
 1. Töltsd le a repó main ágát (Code → Download ZIP), és csomagold ki egy írható mappába. Az indító Python 3.10-es vagy újabb verziót használ. Ha a Codex Windows-alkalmazás beépített Pythonja elérhető, külön telepítés nélkül is elindul.
 2. Kattints duplán a `Start.bat` fájlra. A NOCTIS automatikusan megnyílik az alapértelmezett böngészőben.
-3. Hagyd nyitva az indítóablakot. Ha a böngésző nem nyílt meg automatikusan, nyisd meg a [NOCTIS-t](http://127.0.0.1:8001/). Leállításhoz nyomj Ctrl+C-t az indítóablakban.
+3. Hagyd nyitva az indítóablakot. Ha a böngésző nem nyílt meg automatikusan, nyisd meg a [NOCTIS-t](http://127.0.0.1:8001/). Leállításhoz kattints a NOCTIS **Kilépés** gombjára.
 
 Első sikeres indításkor a NOCTIS a saját mappájában létrehozza a `data/noctis.db` fájlt. Ugyanabból a mappából indítva a böngésző vagy a kiszolgáló újraindítása után is ezeket az adatokat használja. A futtatáshoz nincs szükség internetre vagy Python-csomagok telepítésére. A régi, 8000-es címen megnyitott mappalista helyett az indítóablakban kiírt címet használd. Ha a 8001-es port foglalt, az indító automatikusan szabad portot választ ugyanahhoz az adatbázishoz. Ilyenkor az újonnan megnyitott lapot vagy az indítóablakban kiírt pontos címet használd.
 
@@ -49,10 +49,6 @@ Az archivált kategória korábbi tételei megmaradnak a kimutatásokban. Egy f�
 
 Az Áttekintés oszlopai a kiválasztott év rögzített havi kiadását és megtakarítását mutatják. A szaggatott vonal a havi becsléseket jelzi. Az éves végösszeg a grafikon alatt látható. A számítás követi a kimutatás alapját.
 
-## Későbbi sprint
-
-- **Kilépés és biztonsági mentés a felületről.** A Mentés gomb már azonnal ír a helyi SQLite-adatbázisba. A cél, hogy az alkalmazást és a helyi kiszolgálót a felületről lehessen bezárni, és az esetleges függő mentés befejeződjön. A sprint tervezésekor döntsük el, hogyan lehessen SQLite-biztonsági másolatot készíteni terminál és Ctrl+C nélkül.
-
 ## Sprint 5 – CIB Excel-import
 
 A Banki import menüben válassz számlatulajdonost, majd töltsd be a CIB HUF tranzakciós jelentését (.xls). Az előnézetben soronként módosíthatod a besorolást. Az Import mentése gomb a könyvelt és a tisztázandó tételeket együtt menti. A tisztázandó sorokhoz később ugyanitt térhetsz vissza. A feldolgozás helyben fut a mellékelt xlrd 2.0.2 olvasóval.
@@ -66,3 +62,27 @@ Az áttekintés havi bevételt, kiadást, egyenleget és megtakarítási rátát
 ```powershell
 py -3 -m unittest -v
 ```
+
+## Sprint 6 – Splitwise-egyeztetés (lezárva)
+
+Az Import és egyeztetés oldalon a Splitwise-egyeztetés a kiválasztott hónap sorait olvassa be a Tomi–Timi csoport HUF-os CSV-exportjából. A program azonos összegű, megfelelő előjelű bankmozgást keres az adott számlán, elsőként legfeljebb három nap eltéréssel. Távolabbi dátumú egyezést kézzel is választhatsz. Több lehetséges párnál kézzel választhatsz. A párok mentés után is módosíthatók. A két import bármelyik sorrendben elvégezhető.
+
+Az Áttekintés alapnézete a **Saját költség**. A Splitwise-vásárlások mentéskor megjelennek a résztvevők tényleges költségrészével. A közös tranzakciólistában vásárlásonként egy sor látszik. A visszafizetések külön elszámolások. A **Pénzforgalom** nézet a könyvelt banki és kézi pénzmozgásokat mutatja.
+
+A Splitwise-importhoz opcionálisan CIB-sort vagy kézzel felvett tranzakciót kapcsolhatsz. A banki import és az új kézi tranzakció felülete is jelzi a lehetséges egyezést. A jóváhagyott kapcsolat a költséget egyszer számolja. Az önálló tételként mentett sorok külön vásárlásokként szerepelnek.
+
+## Sprint 7 – Biztonsági másolat és kilépés (lezárva)
+
+A tranzakciók és importok Mentés gombja azonnal ír az adatbázisba. A **Biztonsági másolat** gomb külön SQLite-másolatot készít a mentett adatokról, ellenőrzi az épségét és megmutatja a fájl helyét.
+
+A **Kilépés** megvárja az aktuális mentést. Függő importnál a **Vissza** gombbal folytathatod a munkát. Az **Elvetés és kilépés** az el nem mentett importmódosításokat eldobja. Ha az adatok változtak a legutóbbi másolat óta, a NOCTIS leállás előtt új másolatot készít. Másolási hiba esetén az alkalmazás nyitva marad. A sikeres leállítás után bezárhatod a böngészőlapot.
+
+A sprintet 2026. december 4-én felhasználói jóváhagyással lezártuk.
+
+## Sprint 8 – Tételes kategórianézet és havi saját költség (lezárva)
+
+Az Áttekintés költési diagramján a színes körcikkre vagy a kategória nevére kattintva megnyílik a havi összeghez tartozó tétellista az alkategóriákkal együtt. A **Vissza** gomb megőrzi a kiválasztott hónapot, profilt és kimutatási alapot.
+
+A **Saját költség** az alapértelmezett nézet. A több hónapra elosztott vásárlásokból az adott hónapra jutó részt számolja, Splitwise-megosztás esetén személyenként. A **Pénzforgalom** a fizetés hónapjában mutatja a könyvelt összeget.
+
+A sprintet 2026. december 4-én felhasználói jóváhagyással lezártuk.

@@ -61,7 +61,7 @@ $('deleteCategory').onclick = async () => {
   if (!c || locked || saving) return;
   if (state.categories.some(other => other.parent === c.id))
     return status('Törlés előtt helyezd át vagy töröld az alkategóriákat.');
-  const used = state.transactions.filter(t => t.categoryId === c.id).length;
+  const used = [...state.transactions,...(state.splitwiseRows || [])].filter(t => t.categoryId === c.id).length;
   if (used) return status(used+' tranzakció tartozik ide. Válassz célkategóriát az átsoroláshoz, majd kattints a Mentésre.');
   const rules = bankRules();
   const kept = rules.filter(rule => rule.categoryId !== c.id);
@@ -107,7 +107,7 @@ function editCategory(id) {
   showCustomIcon();
   categoryFields.archived.checked = !!c?.archived;
   fillParents(c);
-  const count = c ? state.transactions.filter(t => t.categoryId === id).length : 0;
+  const count = c ? [...state.transactions,...(state.splitwiseRows || [])].filter(t => t.categoryId === id).length : 0;
   $('moveGroup').hidden = !count;
   $('moveLabel').textContent = count + ' tranzakció átsorolása (minden hónap)';
   categoryFields.target.replaceChildren(new Option('Marad ebben a kategóriában', ''),
@@ -139,5 +139,6 @@ categoryForm.onsubmit = async event => {
   const categories = categoryMap.has(id) ? state.categories.map(other => other.id === id ? c : other) : [...state.categories, c];
   const transactions = state.transactions.map(t => t.categoryId === id ?
     {...t, categoryId: target.id, category: target.name} : t);
-  if (await commit({...state, categories, transactions})) $('categoryDialog').close();
+  const splitwiseRows=(state.splitwiseRows || []).map(r=>r.categoryId===id ? {...r,categoryId:target.id} : r);
+  if (await commit({...state, categories, transactions, splitwiseRows})) $('categoryDialog').close();
 };
