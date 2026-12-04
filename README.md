@@ -86,3 +86,9 @@ Az Áttekintés költési diagramján a színes körcikkre vagy a kategória nev
 A **Saját költség** az alapértelmezett nézet. A több hónapra elosztott vásárlásokból az adott hónapra jutó részt számolja, Splitwise-megosztás esetén személyenként. A **Pénzforgalom** a fizetés hónapjában mutatja a könyvelt összeget.
 
 A sprintet 2026. december 4-én felhasználói jóváhagyással lezártuk.
+
+## Sprint 9 – Élelmiszer-megoszlás (lezárva)
+
+Az **Élelmiszer-megoszlás** menüben a nyugtafotóból külső AI-val kiolvasott JSON illeszthető be. Az előnézetben javíthatók a terméknevek, összegek és kategóriák. Mentéskor a tételek összegének egyeznie kell a nyugta végösszegével. Az oldal a kiválasztott hónap kategóriabontását és nyugtáit mutatja. A nyugták a banki és Splitwise-tételektől függetlenül kerülnek az adatbázisba.
+
+A sprintet 2026. december 4-én felhasználói jóváhagyással lezártuk.

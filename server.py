@@ -32,9 +32,30 @@ class RequestRejected(Exception):
     pass
 
 
+def valid_receipt_text(value):
+    return isinstance(value, str) and bool(value.strip()) and len(value) <= 160
+
+
 def validate(state):
-    if not isinstance(state, dict) or set(state) - {"bankRows", "bankAliases", "bankRules", "splitwiseRows"} not in ({"transactions", "assets"}, {"transactions", "assets", "categories"}):
+    if not isinstance(state, dict) or set(state) - {"bankRows", "bankAliases", "bankRules", "splitwiseRows", "receipts"} not in ({"transactions", "assets"}, {"transactions", "assets", "categories"}):
         raise ValueError("A JSON-exportból hiányzik a tranzakciók vagy megtakarítások listája.")
+    receipts = state.get("receipts", [])
+    if not isinstance(receipts, list):
+        raise ValueError("Érvénytelen nyugtalista.")
+    for receipt in receipts:
+        if (not isinstance(receipt, dict) or not valid_receipt_text(receipt.get("bolt"))
+                or not isinstance(receipt.get("datum"), str)
+                or date.fromisoformat(receipt["datum"]).isoformat() != receipt["datum"]
+                or type(receipt.get("vegosszeg")) is not int
+                or not isinstance(receipt.get("tetelek"), list) or not receipt["tetelek"]):
+            raise ValueError("Érvénytelen nyugta.")
+        for item in receipt["tetelek"]:
+            if (not isinstance(item, dict) or not valid_receipt_text(item.get("nev"))
+                    or not valid_receipt_text(item.get("kategoria")) or type(item.get("osszeg")) is not int
+                    or abs(item["osszeg"]) > 10**12):
+                raise ValueError("Érvénytelen nyugtatétel.")
+        if sum(item["osszeg"] for item in receipt["tetelek"]) != receipt["vegosszeg"]:
+            raise ValueError("A nyugta tételei eltérnek a végösszegtől.")
     validate_rows(state.get("splitwiseRows", []))
     aliases = state.get("bankAliases", {})
     rules = state.get("bankRules", [])
@@ -242,7 +263,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path.partition("?")[0] == "/":
                 self.respond(200, (ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
-            elif self.path in ("/category-ui.js", "/bank-ui.js", "/splitwise-ui.js"):
+            elif self.path in ("/category-ui.js", "/bank-ui.js", "/splitwise-ui.js", "/receipt-ui.js"):
                 self.respond(200, (ROOT / self.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
             elif self.path == "/api/catalog-state":
                 result = read_state(self.server.database)
