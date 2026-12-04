@@ -27,13 +27,15 @@ function setCats(currentId) {
 }
 
 function categoryTotals(expenses) {
-  const totals = new Map();
+  const groups = new Map();
   for (const t of expenses) {
     const c = categoryMap.get(t.categoryId);
     const root = categoryMap.get(c.parent) || c;
-    totals.set(root, (totals.get(root) || 0) + t.amount);
+    if (!groups.has(root)) groups.set(root, []);
+    groups.get(root).push(t);
   }
-  return [...totals].sort((a,b) => b[1] - a[1]).map(([c, amount]) => [categoryLabel(c), amount, c.color]);
+  return [...groups].map(([category, rows]) => [categoryLabel(category), sum(rows), category.color, rows])
+    .sort((a, b) => b[1] - a[1]);
 }
 
 function renderCategories() {
