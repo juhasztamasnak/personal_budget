@@ -95,8 +95,10 @@ A **Mentett nyugták** listában a lenyitott nyugta megerősítés után töröl
 
 A sprintet 2026. december 4-én felhasználói jóváhagyással lezártuk.
 
-## Sprint 10 – Havi PDF-jelentés
+## Sprint 10 – Havi PDF-jelentés (lezárva)
 
 Az Áttekintésben válaszd ki a hónapot és a személyt, majd kattints a **Havi PDF exportálása** gombra. A megnyíló nyomtatási ablakban választhatsz nyomtatót vagy a **Mentés PDF-ként** lehetőséget. A **Kategóriabontás a 2. oldalon** a havi kiadásokat is hozzáadja. 48-nál több fő kategóriánál a legkisebb összegek közös sorba kerülnek.
 
 A jelentés a Saját költség alapján mutatja a bevételt, kiadást és megtakarítást, a nettó pénzforgalmat külön feltüntetve. A táblázat és a két grafikon januártól a kiválasztott hónapig mutatja a rögzített összegeket. Az aktuális hónap jelentésén szerepel a hóközi dátum.
+
+A jelentés a kiválasztott profilhoz aktuálisan nyilvántartott megtakarítások összértékét is feltünteti. A PDF nyomtatási képét és a megtakarítási összesítőt a felhasználó 2026. december 5-én ellenőrizte és jóváhagyta.
