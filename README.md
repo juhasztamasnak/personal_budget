@@ -102,3 +102,23 @@ Az Áttekintésben válaszd ki a hónapot és a személyt, majd kattints a **Hav
 A jelentés a Saját költség alapján mutatja a bevételt, kiadást és megtakarítást, a nettó pénzforgalmat külön feltüntetve. A táblázat és a két grafikon januártól a kiválasztott hónapig mutatja a rögzített összegeket. Az aktuális hónap jelentésén szerepel a hóközi dátum.
 
 A jelentés a kiválasztott profilhoz aktuálisan nyilvántartott megtakarítások összértékét is feltünteti. A PDF nyomtatási képét és a megtakarítási összesítőt a felhasználó 2026. december 5-én ellenőrizte és jóváhagyta.
+
+## Sprint 11 – Részvény- és ETF-árfolyamkövetés (tesztelésre)
+
+A Megtakarítások menüben a kézi eszközök (állampapír, bankszámla stb.) működése változatlan. ETF vagy részvény rögzítésekor a ticker (például VWCE.DE vagy AAPL) és a darabszám megadásával bekapcsolható az automatikus árfolyamkövetés. Az aktuális forintérték opcionális kezdeti érték; nélküle a bekerülési érték vagy 0 Ft jelenik meg az első sikeres lekérésig. A bekerülési érték a teljes pozíció forintban megadott költsége, nem az egy darabra jutó ár. Sikeres lekérés után az érték és az egyszerű, nem realizált eredmény automatikusan számolódik (osztalék, adó és díjak külön elszámolása nélkül).
+
+A Yahoo Finance nem hivatalos napi chart végpontjából a legutóbbi befejezett kereskedési nap nem osztalékkal korrigált záróárát használjuk. Az EKB napi referencia-devizaárfolyamával váltunk forintra; az ár és az FX dátuma eltérhet. Hétvégén és szünnapokon az utolsó elérhető záróár marad. Az árfolyam és a devizaárfolyam dátuma egyaránt látható; az öt naptári napnál régebbi adat jelölést kap. Az EKB által nem jegyzett devizák esetében a kézi érték marad.
+
+A frissítés induláskor és nyitva tartott NOCTIS esetén napváltáskor automatikusan fut, sikeres frissítés után naponta egyszer. A kézi frissítés bármikor újrapróbálható. Bezárt NOCTIS esetén nincs háttérszolgáltatás; következő indításkor frissít. Hálózati hiba vagy lekérési korlátozás esetén a korábbi érték megmarad. Az árfolyamszolgáltató kizárólag a tickert kapja meg, a darabszám és a teljes portfólió a helyi adatbázisban marad. Ingyenes, API-kulcs nélküli megoldás; a Yahoo végpont nem garantált, változhat vagy korlátozható.
+
+Az automatikus tesztek mintaválaszokkal ellenőrzik a záróárat, a devizaváltást, a tört darabszámot, a hibás lekéréskor megőrzött értéket és a SQLite mentést. Az élő adatforrást a fejlesztői sandbox hálózati korlátozásai miatt helyi NOCTIS-futtatással kell ellenőrizni.
+
+### EUR-kötvények
+
+Az Állampapír / kötvény típusnál HUF vagy EUR választható. EUR esetén az euróban nyilvántartott aktuális kötvényértéket kézzel kell megadni (nem a névértéket vagy automatikus kötvényárfolyamot). A forintérték az EKB EUR/HUF referenciaárfolyamával automatikusan számolódik és a napi vagy kézi frissítéskor változik. Az euróérték és annak saját értékelési dátuma nem módosul. Sikertelen lekéréskor a korábbi forintérték megmarad. A korábbi HUF-kötvények változatlanul kézi értékelésűek.
+
+### Megtakarítások időbeli alakulása
+
+A Megtakarítások oldalon a grafikon a nyilvántartott teljes forintérték napi utolsó rögzített állapotát mutatja, Tomi, Timi és Közös nézetben. A 30 nap, 6 hónap, 1 év, 5 év és Összesen időszakok a ténylegesen rögzített adatpontokat szűrik. Az időszak változása az első és utolsó rögzített érték különbsége és – ha a bázis nem nulla – százalékos eltérése; ez nem befektetési hozam, mert a befizetéseket, kivéteket és kézi módosításokat is tartalmazza.
+
+Az előzmények a fejlesztés utáni első megnyitástól gyűlnek, helyi SQLite-táblában. Az alkalmazás megnyitásakor, nyitott alkalmazásnál napváltáskor és mentések után napi pillanatképet rögzítünk; ugyanazon a napon a legutolsó érték felülírja az előzőt. Az alkalmazás bezárt időszakára nincs visszamenőleges becslés. Az érték az utolsó ismert értékelésen alapul, így sikertelen árfolyamlekéréskor a korábbi árfolyam alapján készül. A teljes SQLite biztonsági másolat tartalmazza a grafikont is; a régi formátumú JSON-export csak a jelenlegi adatokat menti.

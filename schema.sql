@@ -16,3 +16,8 @@ CREATE TABLE IF NOT EXISTS category_catalog (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     payload TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS savings_history (
+    day TEXT PRIMARY KEY,
+    tomi INTEGER NOT NULL CHECK (tomi >= 0),
+    timi INTEGER NOT NULL CHECK (timi >= 0)
+);

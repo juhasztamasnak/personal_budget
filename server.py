@@ -3,6 +3,7 @@ from categories import validate_catalog, with_categories
 from cib_import import read_report
 from splitwise_import import read_splitwise, validate_rows
 from decimal import Decimal
+from market_prices import fetch_quotes, fetch_eur_huf, validate_tracking
 
 import argparse
 import errno
@@ -103,6 +104,8 @@ def validate(state):
                 remaining = (9999 - first.year) * 12 + 13 - first.month
                 if first.isoformat()[:7] != allocation["start"] or not 1 <= allocation["months"] <= remaining:
                     raise ValueError("Érvénytelen elhatárolási időszak.")
+            if collection == "assets":
+                validate_tracking(row)
             ids.add(row["id"])
     seen = set()
     if not isinstance(state.get("bankRows", []), list):
@@ -161,6 +164,32 @@ def store_catalog(db, state, payload):
     return json.dumps({k: v for k, v in state.items() if k != "categories"}, ensure_ascii=False)
 
 
+def record_savings_snapshot(db, assets, day=None):
+    """Keep the last recorded portfolio value of each actual observation day."""
+    day = day or date.today().isoformat()
+    if not assets and not db.execute("SELECT 1 FROM savings_history LIMIT 1").fetchone():
+        return False
+    totals = {"tomi": 0, "timi": 0}
+    for asset in assets:
+        totals[asset.get("owner", "tomi")] += asset["amount"]
+    result = db.execute(
+        """INSERT INTO savings_history(day, tomi, timi) VALUES (?, ?, ?)
+           ON CONFLICT(day) DO UPDATE SET tomi=excluded.tomi, timi=excluded.timi
+           WHERE savings_history.tomi != excluded.tomi OR savings_history.timi != excluded.timi""",
+        (day, totals["tomi"], totals["timi"]),
+    )
+    return result.rowcount > 0
+
+
+def savings_history(path):
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        payload = db.execute("SELECT payload FROM budget WHERE id=1").fetchone()[0]
+        changed = record_savings_snapshot(db, json.loads(payload)["assets"])
+        rows = db.execute("SELECT day, tomi, timi FROM savings_history ORDER BY day").fetchall()
+    return [{"day": day, "tomi": tomi, "timi": timi} for day, tomi, timi in rows], changed
+
+
 def save_state(path, revision, state):
     if type(revision) is not int or not 0 <= revision < 2**63 - 1:
         raise ValueError("Érvénytelen adatverzió.")
@@ -174,6 +203,7 @@ def save_state(path, revision, state):
         )
         if updated.rowcount != 1:
             raise Conflict()
+        record_savings_snapshot(db, state["assets"])
     return revision + 1
 
 
@@ -193,6 +223,7 @@ def import_legacy(path, payload):
         if updated.rowcount != 1 or previous is not None:
             raise Conflict()
         db.execute("INSERT INTO legacy_import (id, digest) VALUES (1, ?)", (digest,))
+        record_savings_snapshot(db, json.loads(payload)["assets"])
         return True
 
 
@@ -263,12 +294,14 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path.partition("?")[0] == "/":
                 self.respond(200, (ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
-            elif self.path in ("/category-ui.js", "/bank-ui.js", "/splitwise-ui.js", "/receipt-ui.js", "/monthly-report.js"):
+            elif self.path in ("/category-ui.js", "/bank-ui.js", "/splitwise-ui.js", "/receipt-ui.js", "/monthly-report.js", "/investment-ui.js", "/savings-history.js"):
                 self.respond(200, (ROOT / self.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
             elif self.path == "/api/catalog-state":
                 result = read_state(self.server.database)
                 result["state"] = with_categories(result["state"])
                 self.send_json(200, result)
+            elif self.path == "/api/eur-huf":
+                self.send_json(200, fetch_eur_huf())
             elif self.path == "/api/state":
                 self.send_json(200, read_state(self.server.database))
             else:
@@ -290,6 +323,46 @@ class Handler(BaseHTTPRequestHandler):
         self.write_state("/api/state")
 
     def do_POST(self):
+        if self.path == "/api/savings-history":
+            if not self.allowed():
+                return
+            if self.headers.get_content_type() != "application/json":
+                self.send_json(415, {"error": "JSON required."})
+                return
+            try:
+                raw = self.read_body()
+                if json.loads(raw) != {}:
+                    raise ValueError()
+                with self.server.write_lock:
+                    if self.server.stopping:
+                        self.send_json(409, {"error": "The server is stopping."})
+                        return
+                    rows, changed = savings_history(self.server.database)
+                    self.server.history_dirty = self.server.history_dirty or changed
+                self.send_json(200, {"history": rows})
+            except RequestRejected:
+                return
+            except (ValueError, RecursionError):
+                self.send_json(400, {"error": "Invalid request."})
+            except (OSError, sqlite3.Error):
+                self.send_json(500, {"error": "History unavailable."})
+            return
+        if self.path == "/api/market-quotes":
+            if not self.allowed():
+                return
+            if self.headers.get_content_type() != "application/json":
+                self.send_json(415, {"error": "JSON required."})
+                return
+            try:
+                symbols = json.loads(self.read_body())
+                quotes = fetch_quotes(symbols)
+            except RequestRejected:
+                return
+            except (ValueError, RecursionError):
+                self.send_json(400, {"error": "Invalid ticker list."})
+                return
+            self.send_json(200, {"quotes": quotes})
+            return
         if self.path in ("/api/backup", "/api/shutdown"):
             self.manage_session()
             return
@@ -324,9 +397,10 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 revision = read_state(server.database)["revision"]
                 path = None
-                if not stopping or revision != server.backed_up_revision:
+                if not stopping or revision != server.backed_up_revision or server.history_dirty:
                     path = backup(server.database, server.backup_dir)
                     server.backed_up_revision = read_state(path)["revision"]
+                    server.history_dirty = False
             except (OSError, sqlite3.Error, ValueError):
                 self.send_json(500, {"error": "A biztonsági másolat készítése sikertelen. Ellenőrizd a tárhelyet és a backups mappa írhatóságát, majd próbáld újra."})
                 return
@@ -388,6 +462,7 @@ def make_server(path, port):
     server.write_lock = threading.Lock()
     server.stopping = False
     server.backed_up_revision = 0
+    server.history_dirty = False
     server.backup_dir = ROOT / "backups"
     server.database = path
     return server
@@ -441,7 +516,7 @@ def main():
                 try:
                     server.serve_forever()
                 except KeyboardInterrupt:
-                    if read_state(DATABASE)["revision"] != server.backed_up_revision:
+                    if read_state(DATABASE)["revision"] != server.backed_up_revision or server.history_dirty:
                         automatic_backup(DATABASE)
     except Conflict:
         parser.exit(1, "Az adatbázist már használták. Az import nem ír felül adatokat.\n")

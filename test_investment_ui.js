@@ -1,0 +1,25 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const context={af:{elements:{type:{addEventListener(){}},ticker:{addEventListener(){}},bondCurrency:{addEventListener(){}}}},document:{addEventListener(){}},setInterval(){}};
+vm.createContext(context);
+vm.runInContext(fs.readFileSync('investment-ui.js','utf8'),context);
+const asset={ticker:'VWCE.DE',quantity:1.5,amount:60000,date:'2026-12-14'};
+const quote={price:100,currency:'EUR',priceDate:'2026-12-15',fxRate:400,fxDate:'2026-12-15'};
+const changed=context.applyMarketQuote(asset,quote,'2026-12-16');
+assert.equal(changed.amount,60000);
+assert.equal(changed.checkedOn,'2026-12-16');
+assert.equal(context.applyMarketQuote(changed,{error:'offline'},'2026-12-17'),changed);
+assert.equal(context.applyMarketQuote(changed,{...quote,priceDate:'2026-12-14'},'2026-12-17'),changed);
+assert.equal(context.applyMarketQuote(changed,{...quote,price:200},'2026-12-17').amount,120000);
+assert.equal(asset.date,'2026-12-14');
+console.log('Investment valuation tests passed.');
+
+const bond={bondEur:1250.25,date:'2026-12-12',amount:0};
+const euroFx={fxRate:400,fxDate:'2026-12-15'};
+const valued=context.applyBondFx(bond,euroFx,'2026-12-16');
+assert.equal(valued.amount,500100);
+assert.equal(valued.bondEur,1250.25);
+assert.equal(valued.date,bond.date);
+assert.equal(context.applyBondFx(valued,{error:'offline'},'2026-12-17'),valued);
+assert.equal(context.applyBondFx(valued,{...euroFx,fxDate:'2026-12-14'},'2026-12-17'),valued);
+assert.equal(context.applyBondFx(valued,{...euroFx,fxRate:410},'2026-12-17').amount,512603);
+console.log('EUR bond tests passed.');
