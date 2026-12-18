@@ -25,7 +25,11 @@ def read_splitwise(raw, month):
     reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
     members = {"Timi": "timi", "Tamas Juhasz": "tomi"}
     expected = {"Date", "Description", "Category", "Cost", "Currency", *members}
-    if set(reader.fieldnames or []) != expected or len(reader.fieldnames) != len(expected):
+    try:
+        fields = reader.fieldnames or []
+    except csv.Error as exc:
+        raise ValueError("Sérült CSV-fájl.") from exc
+    if set(fields) != expected or len(fields) != len(expected):
         raise ValueError("A Tomi–Timi csoport kétszemélyes Splitwise CSV-exportja szükséges.")
     rows, counts = [], Counter()
     try:

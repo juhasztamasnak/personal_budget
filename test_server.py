@@ -11,10 +11,13 @@ import unittest
 from unittest.mock import patch
 
 import server as app
-from server import (
-    Conflict, backup, encode_state, import_export, import_legacy, initialize,
-    make_server, read_state, save_state,
-)
+import db_backup
+import http_api
+from categories import with_categories
+from database import Conflict, import_export, import_legacy, initialize, read_state, save_state
+from db_backup import backup
+from http_api import make_server
+from validation import encode_state
 
 EXAMPLE = {
     "transactions": [
@@ -35,7 +38,7 @@ class NoctisTest(unittest.TestCase):
         self.db = self.root / "noctis.db"
 
     def test_allocation_round_trip_and_validation(self):
-        state = app.with_categories(EXAMPLE)
+        state = with_categories(EXAMPLE)
         row = state["transactions"][0]
         row.update(amount=60000, allocation={"start": "2026-12", "months": 4})
         initialize(self.db)
@@ -73,7 +76,7 @@ class NoctisTest(unittest.TestCase):
     def test_category_migration_reassignment_and_restore(self):
         initialize(self.db)
         save_state(self.db, 0, EXAMPLE)
-        state = app.with_categories(read_state(self.db)["state"])
+        state = with_categories(read_state(self.db)["state"])
         original = state["transactions"][0]
         parent = next(c for c in state["categories"] if c["id"] == original["categoryId"])
         self.assertEqual(parent["name"], original["category"])
@@ -97,7 +100,7 @@ class NoctisTest(unittest.TestCase):
 
     def test_invalid_hierarchy_and_references_are_atomic(self):
         initialize(self.db)
-        state = app.with_categories(EXAMPLE)
+        state = with_categories(EXAMPLE)
         save_state(self.db, 0, state)
         before = read_state(self.db)
         for mutation in ("cycle", "cross_type", "unknown", "invalid_color"):
@@ -155,7 +158,7 @@ class NoctisTest(unittest.TestCase):
                 return backup(path, self.root / directory.name)
 
             local.serve_forever.side_effect = serve
-            with patch.object(app, "backup", side_effect=snapshot), patch(
+            with patch.object(db_backup, "backup", side_effect=snapshot), patch(
                 "sys.argv", ["server.py", "serve", "--open-browser"]
             ), patch.object(app.webbrowser, "open", return_value=True) as browser:
                 app.main()
@@ -170,7 +173,7 @@ class NoctisTest(unittest.TestCase):
         initialize(self.db)
         with make_server(self.db, 0) as server:
             server.backup_dir = self.root / "backups"
-            handler = object.__new__(app.Handler)
+            handler = object.__new__(http_api.Handler)
             handler.server = server
             handler.headers = Message()
             handler.headers["Host"] = f"127.0.0.1:{server.server_port}"
@@ -186,7 +189,7 @@ class NoctisTest(unittest.TestCase):
             save_state(self.db, 0, EXAMPLE)
             handler.path = "/api/shutdown"
             with patch.object(server, "shutdown") as stop:
-                with patch.object(app, "backup", side_effect=OSError("disk full")):
+                with patch.object(http_api, "backup", side_effect=OSError("disk full")):
                     handler.do_POST()
                 self.assertEqual(replies[-1][0], 500)
                 self.assertFalse(server.stopping)

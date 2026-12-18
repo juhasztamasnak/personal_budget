@@ -8,8 +8,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from server import (Conflict, initialize, save_state, connect,
-                    record_savings_snapshot, savings_history, backup, make_server)
+from database import (Conflict, initialize, save_state, connect,
+                      record_savings_snapshot, savings_history)
+from db_backup import backup
+from http_api import make_server
 
 
 def asset(id, amount, owner="tomi"):

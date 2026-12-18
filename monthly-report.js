@@ -99,7 +99,7 @@ function reportDocument(month, profileName, cutoff, data, detail) {
     '</div>'+(!visible.length?'<p>Nincs rögzített kiadás.</p>':'')+'</section>' : '';
   return '<!doctype html><html lang="hu"><meta charset="utf-8"><title>NOCTIS-'+month+'-'+esc(profileName)+'</title><style>'+
     '@page{size:A4 portrait;margin:13mm}*{box-sizing:border-box}body{font:10pt Arial,sans-serif;color:#202737;margin:0;background:#eee}section,nav{max-width:184mm;margin:8mm auto;padding:7mm;background:white}header,.category div{display:flex;justify-content:space-between;align-items:baseline;gap:8px}header{border-bottom:2px solid;padding-bottom:2mm}header b{letter-spacing:.18em}h1{font-size:23pt;margin:5mm 0 1mm}h2{font-size:12pt;margin:4mm 0 1mm}p{margin:1.5mm 0}.metrics,.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3mm}.metrics{margin:4mm 0;border-block:1px solid #999;padding:3mm 0;grid-template-columns:repeat(3,minmax(0,1fr))}small,strong{display:block}strong{font-size:14pt;margin:1mm 0}.hero strong{font-size:18pt}.asset-total{grid-column:1/-1;border-top:1px solid #ccc;padding-top:2mm;display:flex;align-items:center;justify-content:space-between;gap:3mm}svg{display:block;width:100%}svg text{font:9px Arial;fill:#333}table{border-collapse:collapse;width:100%;font-size:9pt;font-variant-numeric:tabular-nums}th,td{text-align:right;border-bottom:1px solid #ddd;padding:1.2mm}th:first-child,td:first-child{text-align:left}tfoot td{font-weight:bold;border-top:1.5px solid}footer{margin-top:3mm;font-size:8pt}.categories{columns:2;column-gap:7mm;margin-top:5mm}.category{break-inside:avoid;padding:1.4mm 0;font-size:9pt}.category span{overflow-wrap:anywhere}.category b{white-space:nowrap}.category svg{height:1mm;margin-top:1mm}nav button{padding:8px}@media print{body{background:white}nav{display:none}section{margin:0;padding:0;max-width:none}section+section{break-before:page}}'+
-    '</style><nav><button onclick="window.print()">Nyomtatás / Mentés PDF-ként</button></nav><section>'+top+'<h1>Havi pénzügyi jelentés</h1><p>'+month+
+    '</style><nav><button id="reportPrint" type="button">Nyomtatás / Mentés PDF-ként</button></nav><section>'+top+'<h1>Havi pénzügyi jelentés</h1><p>'+month+
     (cutoff.slice(0,7)===month?' · Hóközi állapot: '+cutoff:'')+'</p><div class="metrics"><div class="hero">'+
     metric('Havi megtakarítás',fmt(current.net),current.net-previous.net)+'</div><div class="hero">'+metric('Év eleje óta',fmt(current.cumulative))+'</div>'+
     metric('Megtakarítási ráta',rateNow===null?'—':rateNow+'%',rateNow===null||rateBefore===null?null:rateNow-rateBefore,true)+
@@ -126,6 +126,7 @@ $('monthlyReport').onclick = () => {
   preview.opener = null;
   preview.document.write(html);
   preview.document.close();
+  preview.document.getElementById("reportPrint").addEventListener("click", () => preview.print());
   preview.focus();
   preview.print();
 };

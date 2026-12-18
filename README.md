@@ -122,3 +122,31 @@ Az Állampapír / kötvény típusnál HUF vagy EUR választható. EUR esetén a
 A Megtakarítások oldalon a grafikon a nyilvántartott teljes forintérték napi utolsó rögzített állapotát mutatja, Tomi, Timi és Közös nézetben. A 30 nap, 6 hónap, 1 év, 5 év és Összesen időszakok a ténylegesen rögzített adatpontokat szűrik. Az időszak változása az első és utolsó rögzített érték különbsége és – ha a bázis nem nulla – százalékos eltérése; ez nem befektetési hozam, mert a befizetéseket, kivéteket és kézi módosításokat is tartalmazza.
 
 Az előzmények a fejlesztés utáni első megnyitástól gyűlnek, helyi SQLite-táblában. Az alkalmazás megnyitásakor, nyitott alkalmazásnál napváltáskor és mentések után napi pillanatképet rögzítünk; ugyanazon a napon a legutolsó érték felülírja az előzőt. Az alkalmazás bezárt időszakára nincs visszamenőleges becslés. Az érték az utolsó ismert értékelésen alapul, így sikertelen árfolyamlekéréskor a korábbi árfolyam alapján készül. A teljes SQLite biztonsági másolat tartalmazza a grafikont is; a régi formátumú JSON-export csak a jelenlegi adatokat menti.
+
+## Sprint 12 – Technikai refaktorálás
+
+A v1.1.0 funkcióit megtartottuk. A forráskód fő felelősségei külön modulokba kerültek; a Start.bat, a meglévő SQLite-adatbázis és a felhasználói műveletek változatlanok. További részletek, fájltérkép, biztonsági audit és kézi átvételi lista az [ARCHITECTURE.md](ARCHITECTURE.md) fájlban. A fejlesztési irányelvek az [AGENTS.md](AGENTS.md) fájlban találhatók.
+
+A Python egység- és API-tesztek a repository gyökeréből:
+
+```powershell
+py -3 -m unittest -v
+```
+
+Ha a Python Launcher nem talál telepített Pythont, a Start.bat-hoz hasonlóan a Codex beépített Pythonja is használható:
+
+```powershell
+$runtime = Get-ChildItem 'C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntime*/dependencies/python/python.exe' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+& $runtime.FullName -m unittest -v
+```
+
+A JavaScript-tesztekhez Node.js szükséges:
+
+```powershell
+foreach ($test in Get-ChildItem test_*.js) {
+    node $test.FullName
+    if ($LASTEXITCODE -ne 0) { throw "Sikertelen teszt: $($test.Name)" }
+}
+```
+
+A tesztek futtatásához nem kell saját pénzügyi adatokat megnyitni vagy az élő árfolyamszolgáltatást elérni.

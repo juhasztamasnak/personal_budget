@@ -5,7 +5,8 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
 from market_prices import parse_close, parse_fx, fetch_quotes, fetch_eur_huf, validate_tracking
-from server import initialize, save_state, read_state, make_server
+from database import initialize, save_state, read_state
+from http_api import make_server
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -58,7 +59,7 @@ class MarketTests(unittest.TestCase):
                 thread.start()
                 try:
                     c=http.client.HTTPConnection("127.0.0.1",server.server_port,timeout=5)
-                    with patch("server.fetch_quotes",return_value={"AAPL":{"error":"offline"}}) as fetch:
+                    with patch("http_api.fetch_quotes",return_value={"AAPL":{"error":"offline"}}) as fetch:
                         c.request("POST","/api/market-quotes",json.dumps(["AAPL"]),{"Content-Type":"application/json"})
                         response=c.getresponse()
                         self.assertEqual(response.status,200)

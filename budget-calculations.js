@@ -1,0 +1,137 @@
+'use strict';
+
+// Pure calculations, independent of the DOM, state and network.
+const ownerOf = row => row.owner ?? 'tomi';
+const ownerName = row => ownerOf(row) === 'timi' ? 'Timi' : 'Tomi';
+function profileRows(rows, profile) {
+  return profile === 'both' ? rows : rows.filter(row => ownerOf(row) === profile);
+}
+
+const sum = items => items.reduce((total, row) => total + row.amount, 0);
+function grouped(items, field) {
+  const totals = new Map();
+  for (const row of items) {
+    totals.set(row[field], (totals.get(row[field]) || 0) + row.amount);
+  }
+  return [...totals].sort((a, b) => b[1] - a[1]);
+}
+
+function monthIndex(month) {
+  const [year, number] = month.split('-').map(Number);
+  return year * 12 + number - 1;
+}
+function monthLabel(index) {
+  return String(Math.floor(index / 12)).padStart(4,'0') + '-' + String(index % 12 + 1).padStart(2,'0');
+}
+function share(amount, months, offset) {
+  const scale = Number.isInteger(amount) ? 1 : 100;
+  const units = Math.round(amount * scale);
+  return (Math.floor(units / months) + Number(offset < units % months)) / scale;
+}
+function reportingAmount(t, month) {
+  if (!t.allocation) return t.date.slice(0,7) === month ? t.amount : 0;
+  const offset = monthIndex(month) - monthIndex(t.allocation.start);
+  const months = t.allocation.months;
+  return offset >= 0 && offset < months ? share(t.amount, months, offset) : 0;
+}
+const annualMonths = ['jan.', 'febr.', 'márc.', 'ápr.', 'máj.', 'jún.', 'júl.', 'aug.', 'szept.', 'okt.', 'nov.', 'dec.'];
+
+function annualSummary(transactions, year, allocated, date, categories = []) {
+  const current = monthIndex(date.slice(0,7));
+  const first = year * 12;
+  const monthly = new Map();
+  const posted = new Map();
+  const salaryByMonth = new Map();
+  // Stable default category ID also recognizes a renamed Fizetés category.
+  const salaryId = 'bf943ada-b945-59e1-baab-88736259e377';
+  const byId = new Map(categories.map(c => [c.id,c]));
+  function add(map, index, type, amount) {
+    const totals = map.get(index) || {income:0, expense:0};
+    totals[type] += amount;
+    map.set(index, totals);
+  }
+  for (const t of transactions) {
+    const category = byId.get(t.categoryId);
+    const root = byId.get(category?.parent) || category;
+    if (t.type === 'income' && (root?.id === salaryId || (root?.name ?? t.category) === 'Fizetés')) {
+      const index = monthIndex(t.date.slice(0,7));
+      salaryByMonth.set(index, (salaryByMonth.get(index) || 0) + t.amount);
+    }
+    const allocation = allocated && t.allocation;
+    const start = monthIndex(allocation ? allocation.start : t.date.slice(0,7));
+    const count = allocation ? allocation.months : 1;
+    for (let offset = 0; offset < count; offset++) {
+      const amount = share(t.amount, count, offset);
+      add(monthly, start + offset, t.type, amount);
+      if (t.date <= date) add(posted, start + offset, t.type, amount);
+    }
+  }
+  const baseline = {income:0, expense:0};
+  let samples = 0;
+  let hasHistory = false;
+  for (const index of posted.keys()) if (index <= current - 3) hasHistory = true;
+  for (let i = current - 3; i < current; i++) {
+    const row = posted.get(i);
+    if (row) hasHistory = true;
+    if (!hasHistory) continue;
+    samples++;
+    baseline.income += row?.income || 0;
+    baseline.expense += row?.expense || 0;
+  }
+  // Prefer the selected year's entered salary months, including planned months.
+  let salaryMonths = [...salaryByMonth.keys()].filter(i => i >= first && i < first + 12);
+  if (!salaryMonths.length) {
+    salaryMonths = [...salaryByMonth.keys()].filter(i => i < first && i <= current)
+      .sort((a,b) => b-a).slice(0,3);
+  }
+  salaryMonths.sort((a,b) => a-b);
+  const monthlySalary = salaryByMonth.get(salaryMonths.at(-1)) || 0;
+  const sampleIncome = salaryMonths.reduce((sum,i) => sum + monthly.get(i).income, 0);
+  const sampleExpense = salaryMonths.reduce((sum,i) => sum + monthly.get(i).expense, 0);
+  const rate = sampleIncome ? 1 - sampleExpense / sampleIncome : null;
+  const typicalExpense = sampleIncome ? Math.round(monthlySalary * sampleExpense / sampleIncome) : 0;
+  const recorded = [], forecast = [];
+  const total = {expense:0, saving:0};
+  for (let m = 0; m < 12; m++) {
+    const index = first + m;
+    const known = monthly.get(index);
+    let expense = known?.expense || 0;
+    let income = known?.income || 0;
+    if (known) recorded.push({m, expense, saving:income-expense});
+    const monthEnd = monthLabel(index) + '-' + new Date(year, m + 1, 0).getDate();
+    if (monthlySalary && date < monthEnd && !salaryByMonth.has(index)) {
+      income += monthlySalary;
+      expense = Math.max(expense, typicalExpense);
+      forecast.push({m, expense, saving:income-expense});
+    } else if (!monthlySalary && samples && date < monthEnd) {
+      income = Math.max(income, Math.round(baseline.income / samples));
+      expense = Math.max(expense, Math.round(baseline.expense / samples));
+      forecast.push({m, expense, saving:income-expense});
+    }
+    total.expense += expense;
+    total.saving += income-expense;
+  }
+  return {recorded, forecast, total, samples, monthlySalary, salaryMonths, rate, typicalExpense};
+}
+
+function combinedAnnualSummary(transactions, year, allocated, date, categories) {
+  const summaries = ['tomi', 'timi'].map(owner =>
+    annualSummary(profileRows(transactions, owner), year, allocated, date, categories));
+  const recorded = [], forecast = [];
+  for (let m = 0; m < 12; m++) {
+    const actual = summaries.map(s => s.recorded.find(row => row.m === m));
+    const predicted = summaries.map(s => s.forecast.find(row => row.m === m));
+    function sumMonth(parts) {
+      return {m, expense:parts.reduce((n,row) => n + (row?.expense ?? 0), 0),
+        saving:parts.reduce((n,row) => n + (row?.saving ?? 0), 0)};
+    }
+    if (actual.some(Boolean)) recorded.push(sumMonth(actual));
+    if (predicted.some(Boolean)) forecast.push(sumMonth(predicted.map((row,i) => row ?? actual[i])));
+  }
+  const total = {expense:0, saving:0};
+  for (const summary of summaries) {
+    total.expense += summary.total.expense;
+    total.saving += summary.total.saving;
+  }
+  return {recorded, forecast, total};
+}
