@@ -1,6 +1,7 @@
 # personal_budget – változásnapló
 
 ## Fejlesztés alatt
+- N01 [SQLite-próba és mérési eredmények](docs/n01.md) kizárólag mesterséges adatokon.
 
 - A README összeköti a döntéseket, a tesztleírást és a kiadási ellenőrzést.
 - Helyi csomagellenőrzés és automatikus tesztfolyamat. Nincs automatikus közzététel.
