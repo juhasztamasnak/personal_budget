@@ -16,3 +16,5 @@ jobs:
         run: |
           python3 -m unittest -v
           for file in test_*.js; do node "$file" || exit 1; done
+      - name: Smoke-test local packaging without publishing
+        run: python3 scripts/verify_release.py --package v0.0.0

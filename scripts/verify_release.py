@@ -6,7 +6,6 @@ from pathlib import Path
 import re
 import subprocess
 import zipfile
-import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = 'personal_budget'
@@ -28,10 +27,6 @@ def check():
     for path in [ENTRY, 'README.md', 'AGENTS.md', 'ROADMAP.md', 'CHANGELOG.md',
                  'docs/testing.md', 'docs/architecture.md', 'docs/release.md']:
         required(path)
-    if ENTRY.endswith('xml'):
-        manifest = ET.parse(ROOT / ENTRY).getroot()
-        required('build-android.ps1')
-        return manifest.attrib['{http://schemas.android.com/apk/res/android}versionName']
     page = (ROOT / ENTRY).read_text(encoding='utf-8')
     for src in re.findall(r"""<(?:script|link)\b[^>]*?\b(?:src|href)=["']([^"']+)""", page, re.I):
         if not src.startswith(('http:', 'https:', 'data:', '//', '#')):
@@ -44,18 +39,26 @@ def check():
     return None
 
 
-def allowed(path):
-    parts = path.lower().split('/')
-    if any(p.startswith('.') or p in {'data','backups','private','secrets','node_modules','dist','__pycache__'} for p in parts):
-        return False
-    if NAME == 'BuzzQuiz' and path in ('BuzzQuiz.db','BuzzQuiz.en.db'):
-        return True
-    if NAME == 'personal_budget' and len(parts) > 1 and parts[0] != 'vendor':
-        return False
-    return Path(path).suffix.lower() in {
-        '.html','.css','.js','.mjs','.py','.sql','.cmd','.bat','.ps1','.md','.webmanifest',
-        '.svg','.ico','.png','.jpg','.webp','.avif','.ogg','.mp3','.wav','.woff','.woff2','.wasm'
-    }
+def release_files():
+    tracked = set(git('-c','core.quotePath=false','ls-files','-z').split('\0'))
+    files = {ENTRY,'README.md','CHANGELOG.md','ROADMAP.md','docs/testing.md','docs/architecture.md','docs/release.md'}
+    page = required(ENTRY).read_text(encoding='utf-8')
+    for src in re.findall(r"""<(?:script|link)\b[^>]*?\b(?:src|href)=["']([^"']+)""", page,re.I):
+        if not src.startswith(('http:', 'https:', 'data:', '//', '#')):
+            files.add(Path(src.split('?')[0].lstrip('/')).as_posix())
+    files.update('Start.bat categories.py cib_import.py config.py database.py db_backup.py http_api.py market_prices.py server.py splitwise_import.py validation.py schema.sql'.split())
+    files.update(p for p in tracked if p.startswith('vendor/') and (p.endswith('.py') or Path(p).name.upper().startswith(('LICENSE','COPYING'))))
+    files.add('vendor/xlrd/__init__.py')
+    missing = files - tracked
+    if missing:
+        raise ValueError(f'Untracked or missing inputs: {sorted(missing)[:10]}')
+    for path in files:
+        p = Path(path)
+        if p.is_absolute() or any(x.startswith('.') or x.lower() in {'data','backups','secrets','private'} for x in p.parts):
+            raise ValueError(f'Unexpected path: {path}')
+        if p.suffix.lower() in {'.p12','.jks','.pem','.key','.sqlite','.db'} and path not in ('BuzzQuiz.db','BuzzQuiz.en.db'):
+            raise ValueError(f'Private input: {path}')
+    return sorted(files)
 
 
 def package(version, actual):
@@ -63,13 +66,7 @@ def package(version, actual):
         raise ValueError('Expected vMAJOR.MINOR.PATCH matching the application')
     if git('status','--porcelain','--untracked-files=no'):
         raise ValueError('Commit tracked changes before packaging')
-    if ENTRY.endswith('xml'):
-        raise ValueError('Use the native signed APK process in docs/release.md')
-    files = [p for p in git('-c','core.quotePath=false','ls-files','-z').split('\0') if p and allowed(p)]
-    if NAME == 'BuzzQuiz':
-        for db in ('BuzzQuiz.db','BuzzQuiz.en.db'):
-            if db not in files:
-                raise ValueError('Missing bank: '+db)
+    files = release_files()
     archive = ROOT / 'dist' / f'{NAME}-{version}-app.zip'
     archive.parent.mkdir(exist_ok=True)
     records = {}
@@ -78,12 +75,16 @@ def package(version, actual):
         if re.search(rb'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bsk-[a-zA-Z0-9_-]{32,}',body):
             raise ValueError('Review credential marker in '+path)
         records[path] = hashlib.sha256(body).hexdigest()
-    notes = git('log','-10','--pretty=format:- %s')
+    notes = required('CHANGELOG.md').read_text(encoding='utf-8').split('## Kiindulási állapot')[0]
     with zipfile.ZipFile(archive,'x',zipfile.ZIP_DEFLATED) as out:
         for path in files:
             out.write(ROOT / path,path)
         out.writestr('MANIFEST.json',json.dumps(dict(version=version,commit=git('rev-parse','HEAD'),sha256=records),indent=2))
         out.writestr('RELEASE-NOTES.md', f'# {NAME} {version}\n\n{notes}\n')
+    with zipfile.ZipFile(archive) as check_zip:
+        for path, digest in records.items():
+            if hashlib.sha256(check_zip.read(path)).hexdigest() != digest:
+                raise ValueError('Package integrity error: '+path)
     print(archive)
 
 
