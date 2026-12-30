@@ -152,3 +152,15 @@ foreach ($test in Get-ChildItem test_*.js) {
 ```
 
 A tesztek futtatásához nem kell saját pénzügyi adatokat megnyitni vagy az élő árfolyamszolgáltatást elérni.
+
+## Sprint 14 – külön soralapú próba (N01)
+
+A megszokott Start.bat továbbra is az eredeti adatbázist használja. A próba indítása a projekt gyökeréből:
+
+```powershell
+py -3 server.py serve --rows --open-browser
+```
+
+A próba külön porton nyílik meg, N01 jelöléssel. Első indításkor ellenőrzött mentést készít a data/noctis.db fájlról (ha nincs ilyen, üres mintából indul). A mentés a backups/before-rows mappába kerül. Az új data/noctis-rows.db fájlt csak egyszer hozza létre. A következő indítás a saját változtatásait folytatja. A két adatbázis között nincs automatikus szinkron. A próbában kizárólag tesztadatokkal dolgozz. Az eredeti működéshez állítsd le a próbát és indítsd a Start.bat fájlt. A próbaverzió mentései a backups/rows mappában maradnak, az eredeti indítóval nem kompatibilisek.
+
+Az első betöltés teljes állapotot ad. Mentéskor a böngésző az előző állapothoz képest módosult sorokat és listahosszakat küldi. A meglévő tranzakció egyedi szerkesztése közvetlenül egy sort frissít. Összetett mentésnél a szerver azonos revízióból indul, a teljes eredményt validálja és csak a változásokat írja. Törlés vagy sorrendcsere több sort érinthet. A böngésző még összehasonlítja a teljes listát. Ez a próba nem állítja át az éles rendszert.

@@ -1,0 +1,11 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const context=vm.createContext({});
+vm.runInContext(fs.readFileSync(__dirname+'/app-state.js','utf8'),context);
+const prev={transactions:Array.from({length:10000},(_,i)=>({id:i})),assets:[]};
+const next=JSON.parse(JSON.stringify(prev));
+next.transactions[200].note='Test';
+const payload=JSON.stringify(context.saveEnvelope(prev,next,7));
+assert.deepEqual(JSON.parse(payload),{revision:7,changes:{transactions:{length:10000,rows:[[200,next.transactions[200]]]}}});
+assert.equal(context.saveEnvelope(null,next,7).state,next);
+console.log('10k transactions, one edit:',payload.length,'bytes');

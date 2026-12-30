@@ -18,6 +18,22 @@ function status(message){
   $('notice').textContent=message;
   document.querySelectorAll('dialog [role="alert"]').forEach(alert=>alert.textContent=message);
 }
+let rowStorage=false, storedSnapshot=null;
+function saveEnvelope(previous,next,revision){
+  if(!previous||Object.keys(previous).some(k=>!(k in next)))return {revision,state:next};
+  const changes={};
+  for(const [key,value] of Object.entries(next)){
+    const before=previous[key];
+    if(Array.isArray(value)){
+      const rows=[];
+      value.forEach((row,i)=>{
+        if(JSON.stringify(row)!==JSON.stringify(before?.[i]))rows.push([i,row]);
+      });
+      if(rows.length||value.length!==before?.length)changes[key]={length:value.length,rows};
+    }else if(JSON.stringify(before)!==JSON.stringify(value))changes[key]=value;
+  }
+  return Object.keys(changes).length?{revision,changes}:{revision,state:next};
+}
 async function load(){
   status('Helyi adatok betöltése…');
   try {
@@ -29,7 +45,7 @@ async function load(){
       status(hint);
       return;
     }
-    ({state,revision}=await response.json());
+    ({state,revision,rowStorage=false}=await response.json());
   } catch {
     status('A böngésző nem kapott olvasható választ a NOCTIS-tól. Nyisd meg az indítóablakban kiírt pontos címet.');
     return;
@@ -56,6 +72,13 @@ async function load(){
     }
   }
   render();
+  if(rowStorage){
+    storedSnapshot=JSON.parse(JSON.stringify(state));
+    document.title="N01 • "+document.title;
+    const label=document.createElement("strong");
+    label.textContent="N01 • Külön próbaadatbázis";
+    document.body.prepend(label);
+  }
   locked=false;
   $('backupButton').disabled=$('exitButton').disabled=false;
   status('');
@@ -74,7 +97,7 @@ async function writeChanges(next){
   try {
     const response=await fetch('/api/state',{
       method:'PUT',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({revision,state:next})
+      body:JSON.stringify(saveEnvelope(storedSnapshot,next,revision))
     });
     if(response.status===409){
       locked=true;
@@ -84,6 +107,7 @@ async function writeChanges(next){
     if(!response.ok)throw Error();
     ({revision}=await response.json());
     state=next;
+    if(rowStorage)storedSnapshot=JSON.parse(JSON.stringify(next));
     render();
     refreshSavingsHistory();
     status('');

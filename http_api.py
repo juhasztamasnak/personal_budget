@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import socket
 import sqlite3
+import row_store
 import threading
 
 from categories import with_categories
@@ -76,6 +77,9 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def read_budget(self, path):
+        return row_store.read(path) if getattr(self.server, "rows", False) else read_state(path)
+
     def do_GET(self):
         if not self.allowed():
             return
@@ -85,13 +89,15 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path in STATIC_ASSETS:
                 self.respond(200, (ROOT / self.path[1:]).read_bytes(), STATIC_ASSETS[self.path])
             elif self.path == "/api/catalog-state":
-                result = read_state(self.server.database)
+                result = self.read_budget(self.server.database)
+                if getattr(self.server,"rows",False):
+                    result["rowStorage"] = True
                 result["state"] = with_categories(result["state"])
                 self.send_json(200, result)
             elif self.path == "/api/eur-huf":
                 self.send_json(200, fetch_eur_huf())
             elif self.path == "/api/state":
-                self.send_json(200, read_state(self.server.database))
+                self.send_json(200, self.read_budget(self.server.database))
             else:
                 self.send_json(404, {"error": "Ismeretlen útvonal."})
         except (OSError, sqlite3.Error, ValueError):
@@ -129,12 +135,13 @@ class Handler(BaseHTTPRequestHandler):
                     if self.server.stopping:
                         self.send_json(409, {"error": "The server is stopping."})
                         return
-                    rows, changed = savings_history(self.server.database)
+                    history = row_store.history if getattr(self.server,"rows",False) else savings_history
+                    rows, changed = history(self.server.database)
                     self.server.history_dirty = self.server.history_dirty or changed
                 self.send_json(200, {"history": rows})
             except RequestRejected:
                 return
-            except (ValueError, RecursionError):
+            except (ValueError, RecursionError, TypeError, AttributeError, OverflowError):
                 self.send_json(400, {"error": "Invalid request."})
             except (OSError, sqlite3.Error):
                 self.send_json(500, {"error": "History unavailable."})
@@ -150,7 +157,7 @@ class Handler(BaseHTTPRequestHandler):
                 quotes = fetch_quotes(symbols)
             except RequestRejected:
                 return
-            except (ValueError, RecursionError):
+            except (ValueError, RecursionError, TypeError, AttributeError, OverflowError):
                 self.send_json(400, {"error": "Invalid ticker list."})
                 return
             self.send_json(200, {"quotes": quotes})
@@ -187,11 +194,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(409, {"error": "A NOCTIS leállítása folyamatban van."})
                 return
             try:
-                revision = read_state(server.database)["revision"]
+                revision = self.read_budget(server.database)["revision"]
                 path = None
                 if not stopping or revision != server.backed_up_revision or server.history_dirty:
                     path = backup(server.database, server.backup_dir)
-                    server.backed_up_revision = read_state(path)["revision"]
+                    server.backed_up_revision = self.read_budget(path)["revision"]
                     server.history_dirty = False
             except (OSError, sqlite3.Error, ValueError):
                 self.send_json(500, {"error": "A biztonsági másolat készítése sikertelen. Ellenőrizd a tárhelyet és a backups mappa írhatóságát, majd próbáld újra."})
@@ -222,16 +229,20 @@ class Handler(BaseHTTPRequestHandler):
                 if self.server.stopping:
                     self.send_json(409, {"error": "A NOCTIS leállítása folyamatban van."})
                     return
+                use_rows = getattr(self.server,"rows",False)
                 if route == "/api/migrate":
-                    imported = import_legacy(self.server.database, encode_state(data))
+                    imported = (row_store.import_legacy if use_rows else import_legacy)(self.server.database, encode_state(data))
                     result = {"imported": imported}
+                elif use_rows and isinstance(data,dict) and set(data) == {"revision","changes"}:
+                    result = {"revision": row_store.write(self.server.database,data["revision"],data["changes"],delta=True)}
                 else:
                     if not isinstance(data, dict) or set(data) != {"revision", "state"}:
                         raise ValueError()
-                    result = {"revision": save_state(self.server.database, data["revision"], data["state"])}
+                    writer = row_store.write if use_rows else save_state
+                    result = {"revision": writer(self.server.database, data["revision"], data["state"])}
         except Conflict:
             self.send_json(409, {"error": "Az adatok megváltoztak. Töltsd újra az oldalt."})
-        except (ValueError, RecursionError):
+        except (ValueError, RecursionError, TypeError, AttributeError, OverflowError):
             self.send_json(400, {"error": "A mentés adatai érvénytelenek vagy túl nagyok."})
         except (sqlite3.Error, OSError):
             self.send_json(500, {"error": "A helyi mentés sikertelen."})
