@@ -99,6 +99,7 @@ async function refreshSavingsHistory() {
     savingsHistoryError=true;
   }
   renderSavingsHistory($('profile').value);
+  if(typeof dashboardHistory==='function')dashboardHistory($('profile').value);
 }
 document.addEventListener('click',event=>{
   const button=event.target.closest('[data-savings-range]');

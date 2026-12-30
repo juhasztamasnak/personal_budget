@@ -65,3 +65,19 @@ const nonSalary = annualSummary([
 assert.equal(nonSalary.samples, 3);
 assert.deepEqual(plain(nonSalary.forecast[0]), {m: 0, expense: 300, saving: 600});
 console.log('Budget calculations: allocation, calendar, cash/accrual, forecasts, combined profiles passed.');
+const dashboardMonths = vm.runInContext('dashboardMonths',context);
+const overviewFixture = [
+  transaction('expense','2026-12-01',101,'tomi',{allocation:{start:'2026-12',months:2}}),
+  transaction('income','2027-01-03',500),
+  transaction('expense','2026-07-01',10000)
+];
+const shared = plain(dashboardMonths(overviewFixture,'2027-01',true));
+assert.equal(shared.length,6);
+assert.deepEqual(shared[0],{month:'2026-08',income:0,expense:0});
+assert.deepEqual(shared[4],{month:'2026-12',income:0,expense:51});
+assert.deepEqual(shared[5],{month:'2027-01',income:500,expense:50});
+const cashSeries = plain(dashboardMonths(overviewFixture,'2027-01',false));
+assert.equal(cashSeries[4].expense,101);
+assert.equal(cashSeries[5].expense,0);
+assert.deepEqual(plain(dashboardMonths([], '', false)),[]);
+console.log('N03: month boundaries, allocation and empty periods passed.');

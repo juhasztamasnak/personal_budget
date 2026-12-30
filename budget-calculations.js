@@ -135,3 +135,21 @@ function combinedAnnualSummary(transactions, year, allocated, date, categories) 
   }
   return {recorded, forecast, total};
 }
+
+// The six calendar months ending in the selected month, including empty months.
+function dashboardMonths(transactions, month, allocated) {
+  const end = monthIndex(month);
+  if (!Number.isInteger(end) || end < 12) return [];
+  const first = Math.max(12, end - 5);
+  const months = Array.from({length:end-first+1}, (_,i) =>
+    ({month:monthLabel(first+i),income:0,expense:0}));
+  for (const t of transactions) {
+    if (allocated && t.allocation) {
+      for (const point of months) point[t.type] += reportingAmount(t,point.month);
+    } else {
+      const point = months[monthIndex(t.date.slice(0,7))-first];
+      if (point) point[t.type] += t.amount;
+    }
+  }
+  return months;
+}

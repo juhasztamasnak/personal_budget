@@ -79,6 +79,13 @@ async function main() {
   assert.ok(get('foodHistory').innerHTML.includes('Fixture store'));
   assert.ok(get('savings').innerHTML.includes('Fixture savings'));
   assert.ok(get('savingsHistory').innerHTML.includes(evaluate('fmt(250000)')));
+  const view = get('dashboardContent').innerHTML;
+  assert.equal((view.match(/class="barpair"/g)||[]).length,6);
+  assert.equal((view.match(/<div[ >]/g)||[]).length,(view.match(/<\/div>/g)||[]).length);
+  assert.ok(view.includes('Havi összefoglaló'));
+  assert.ok(!view.includes('NaN'));
+  assert.ok(evaluate("overviewCards([],0,0,0,null,[],[],'both')").includes('még nincs rögzített'));
+  assert.ok(evaluate("overviewCards([],0,100,-100,null,[['<script>',100,'#ffffff',[]]],[],'timi')").includes('&lt;script&gt;'));
   const report = evaluate("monthlyReportData('2026-12','tomi',today())");
   assert.equal(report.current.net,485000);
   assert.equal(report.cashFlow,440000);

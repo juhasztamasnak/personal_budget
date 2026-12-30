@@ -176,3 +176,9 @@ A **Biztonsági másolat** továbbra is egy kattintással ment. A **Mentések é
 Az automatikus mentés már használt adatbázis indításakor és változás után szabályos kilépéskor készül. Alapból minden mentés megmarad. Az opcionális 5, 10, 30 vagy 60 darabos korlát a következő ellenőrzött automatikus mentésnél érvényesül. Csak az új rendszer által automatikusként jelölt, érvényes példányok törölhetők. A régi, kézi és visszaállítás előtti másolatok megmaradnak. Az új mentésekhez SHA-256 ellenőrzőösszeg készül. A korábbiaknál az adatbázis és az alkalmazás adatainak ellenőrzése elérhető.
 
 A helyi mentéseket külön adathordozóra is érdemes másolni a teljes mentési mappával együtt. A felület működő adatbázist igényel. Sérült fájlt nem javít.
+
+## Sprint 16 – Pénzügyi áttekintés
+
+A Tomi, Timi és Közös nézetben a kiválasztott hónap és az előző öt hónap rögzített bevételeit és kiadásait láthatod. A Saját költség nézet figyelembe veszi a megosztásokat és az elhatárolásokat. A Pénzforgalom a tranzakció dátumát használja. Az oszlopokra mutatva vagy a Tab billentyűvel megjelennek a pontos összegek. A kategóriák továbbra is megnyithatók.
+
+A havi egyenleg a bevétel és kiadás különbsége. Az eszközkártya a kiválasztott profilt követi, de mindig az aktuális nyilvántartott értéket jelzi. A görbe az utolsó hat hónap rögzített napi értékeit mutatja, legalább két adatponttól. A havi összefoglalót a program helyben számolja. Az éves kimutatás és az időszakok összehasonlítása lejjebb található. Nincs új adatbázis-migráció.

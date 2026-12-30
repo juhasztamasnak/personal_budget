@@ -12,7 +12,7 @@ function ring(items,center,caption,interactive=false) {
     return x[2]+' '+start+'% '+offset+'%';
   });
   const legend = items.map(([name,amount,color],i) => {
-    const content = '<i class="dot" style="background:'+color+'"></i><span>'+esc(name)+'</span><strong>'+fmt(amount)+'</strong>';
+    const content = '<i class="dot" style="background:'+color+'"></i><span>'+esc(name)+(interactive&&total?' · '+Math.round(amount/total*100)+'%':'')+'</span><strong>'+fmt(amount)+'</strong>';
     return interactive ? '<button type="button" class="category-key" data-expense-index="'+i+'">'+content+'<span aria-hidden="true">›</span></button>' : '<div>'+content+'</div>';
   }).join('');
   return '<div class="chartrow"><div class="ring" role="img" aria-label="'+esc(items.map(x=>x[0]+': '+fmt(x[1])).join(', ')||'Nincs adat')+'" style="background:'+(segments.length?'conic-gradient('+segments.join(',')+')':'#292d45')+'"><div class="hole"><strong>'+esc(center)+'</strong><small>'+esc(caption)+'</small></div></div><div class="legend">'+(legend||'<p class="muted">Még nincs adat.</p>')+'</div></div>';
@@ -41,7 +41,72 @@ function bindExpenseDetails(groups,total) {
   };
 }
 $('expenseBack').onclick = () => $('expenseDetail').close();
-function metric(label,value,cls=''){return '<div class="card"><small>'+label+'</small><div class="metric '+cls+'">'+value+'</div><small>Kiválasztott hónap</small></div>'}
+function miniLine(values,wide=false) {
+  if(values.length<2)return '';
+  const low=Math.min(...values), span=Math.max(...values)-low;
+  const points=values.map((v,i)=>[2+196*i/(values.length-1),span?43-37*(v-low)/span:24]);
+  const line=points.map(p=>p.join(',')).join(' ');
+  return '<svg class="trend" aria-hidden="true" viewBox="0 0 200 48" preserveAspectRatio="none">'+
+    (wide?'<defs><linearGradient id="assetFade" x2="0" y2="1"><stop stop-color="#b99bff" stop-opacity=".55"/><stop offset="1" stop-color="#b99bff" stop-opacity="0"/></linearGradient></defs><polygon points="2,48 '+line+' 198,48" fill="url(#assetFade)"/>':'')+
+    '<polyline points="'+line+'" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
+}
+function flowChart(series) {
+  const maximum=Math.max(1,...series.flatMap(m=>[m.income,m.expense]));
+  const unit=10**Math.floor(Math.log10(maximum));
+  const top=Math.ceil(maximum/unit*2)*unit/2;
+  const labels=Array.from({length:5},(_,i)=>'<span>'+fmt(top*(4-i)/4)+'</span>').join('');
+  const columns=series.map(m=>{
+    const title=m.month+' · Bevétel '+fmt(m.income)+' · Kiadás '+fmt(m.expense);
+    return '<div class="barpair" tabindex="0" aria-label="'+esc(title)+'"><i style="height:'+100*m.income/top+'%"></i><i style="height:'+100*m.expense/top+'%"></i><small>'+
+      annualMonths[Number(m.month.slice(-2))-1]+'</small><span class="values">'+esc(title)+'</span></div>';
+  }).join('');
+  return '<div class="card flow"><div class="row"><h2>Bevétel és kiadás</h2><small><b class="positive">●</b> Bevétel　<b class="negative">●</b> Kiadás</small></div>'+
+    (series.length?'<div class="plot"><div class="axis">'+labels+'</div><div class="columns">'+columns+'</div></div>':'<p>Válassz hónapot.</p>')+'</div>';
+}
+function dashboardHistory(profile) {
+  const root=$('overviewHistory');
+  if(!root)return;
+  const points=portfolioPoints(savingsHistoryRows,profile,'6m',today());
+  if(savingsHistoryError){root.textContent='Az előzmények nem érhetők el.';return;}
+  if(points.length<2){
+    root.textContent=!savingsHistoryDay?'Előzmények betöltése…':points.length?'A következő rögzített naptól látható a változás.':'Még nincs rögzített előzmény.';
+    return;
+  }
+  const first=points[0],last=points.at(-1),delta=last.value-first.value;
+  root.innerHTML='<small>'+esc(first.day)+' – '+esc(last.day)+' · '+(delta>0?'+':'')+fmt(delta)+'</small>'+miniLine(points.map(p=>p.value),true);
+}
+function overviewCards(series,inc,out,net,rate,cats,assets,profile) {
+  const both=profile==='both';
+  const narrative=!inc&&!out?'Erre a hónapra még nincs rögzített bevétel vagy kiadás.':
+    net<0?'A kiadás '+fmt(-net)+' összeggel meghaladta a bevételt.':
+    net===0?'A bevétel és a kiadás megegyezett.':
+    (both?'A bevételetek ':'A bevételed ')+(net/inc*100).toLocaleString('hu-HU',{maximumFractionDigits:1})+'%-a maradt meg.';
+  const largest=cats.length?'<p>Legnagyobb kiadás · '+esc(cats[0][0])+' <strong>'+fmt(cats[0][1])+'</strong></p>':'';
+  const kpi=(title,amount,color,key)=>'<div class="card kpi"><h2>'+title+'</h2><div class="metric '+color+'">'+fmt(amount)+miniLine(series.map(p=>p[key]))+'</div></div>';
+  return '<div class="metrics">'+kpi('Bevétel',inc,'positive','income')+kpi('Kiadás',out,'negative','expense')+
+    '<div class="card kpi balance"><div class="moon" aria-hidden="true"></div><h2>Havi egyenleg</h2><div class="metric">'+(net>0?'+':'')+fmt(net)+'</div><small>Megtakarítási ráta · '+(rate===null?'—':rate+'%')+'</small></div></div>'+
+    '<div class="overview-grid">'+flowChart(series)+
+    '<div class="card" id="expenseCategories"><h2>Kiadások kategóriánként</h2>'+ring(cats,fmt(out),'Összes kiadás',true)+'</div>'+
+    '<div class="card holdings"><h2>Megtakarítások és befektetések</h2><div class="metric">'+fmt(sum(assets))+'</div><small>Aktuális eszközérték</small><div id="overviewHistory"></div></div>'+
+    '<div class="card insight"><h2><span aria-hidden="true">✷</span> Havi összefoglaló</h2><p>'+narrative+'</p>'+largest+'</div></div>';
+}
+function syncOverviewControls(){
+  for(const button of document.querySelectorAll('[data-choice]')){
+    button.setAttribute('aria-pressed',String($(button.dataset.choice).value===button.value));
+  }
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-choice],button[data-step]');
+  if(!button)return;
+  if(button.dataset.choice){
+    $(button.dataset.choice).value=button.value;
+  }else{
+    const next=monthIndex($('month').value||today().slice(0,7))+Number(button.dataset.step);
+    if(next<12||next>=120000)return;
+    $('month').value=monthLabel(next);
+  }
+  render();
+});
 function txTable(items,actions=false){const linked=new Map((state.bankRows||[]).map(r=>[r.transactionId,r]));return items.length?(actions?pickButton('transactions','Kijelöltek törlése'):'')+'<div class="tablewrap"><table><thead><tr>'+(actions?'<th>'+pickBox('transactions')+'</th>':'')+'<th>Dátum</th><th>Megnevezés</th><th>Szolgáltató / partner</th><th>Megjegyzés</th><th>Kategória</th><th>Összeg</th>'+(actions?'<th>Művelet</th>':'')+'</tr></thead><tbody>'+items.map(t=>'<tr>'+(actions?'<td>'+pickBox('transactions',t)+'</td>':'')+'<td>'+esc(t.date)+'</td><td>'+esc(t.description)+' <small>'+esc(t.origin || (linked.has(t.id)?(linked.get(t.id).decision==='existing'?'Kézi + CIB':'CIB'):'Kézi'))+'</small>'+($('profile').value==='both'?' <small>('+ownerName(t)+')</small>':'')+(t.allocation?' <small>('+esc(t.allocation.start)+' · '+t.allocation.months+' hó)</small>':'')+'</td><td>'+esc(linked.has(t.id)?bankProvider(linked.get(t.id)):'')+'</td><td>'+esc(linked.get(t.id)?.note??t.note??'')+'</td><td>'+esc(categoryLabel(categoryMap.get(t.categoryId)))+'</td><td class="'+(t.type==='income'?'positive':'negative')+'">'+(t.type==='income'?'+':'−')+fmt(t.amount)+'</td>'+(actions && t.virtual?'<td>Splitwise-import</td>':actions?'<td><div class="actions"><button data-edit="'+esc(t.id)+'">Szerkesztés</button><button data-delete="'+esc(t.id)+'">Törlés</button></div></td>':'')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">Nincs tranzakció ebben az időszakban.</div>'}
 function cumulativeSavingsChart(recorded, forecast) {
   const monthly = new Map(recorded.map(p => [p.m,p.saving]));
@@ -176,16 +241,13 @@ function render() {
   const cats = categoryTotals(expenses);
   renderCategories();
 
-  $('dashboardContent').innerHTML='<div class="grid">'
-    + metric('Bevétel',fmt(inc),'positive')
-    + metric('Kiadás',fmt(out),'negative')
-    + metric('Havi egyenleg',fmt(net),net>=0?'positive':'negative')
-    + metric('Megtakarítási ráta',rate===null?'—':rate+'%')
-    + '</div><div class="two"><div class="card"><h2>Bevétel / kiadás</h2>'+ring([['Bevétel',inc,palette[1]],['Kiadás',out,palette[0]]],fmt(net),'Egyenleg')
-    + '</div><div class="card" id="expenseCategories"><h2>Költési kategóriák</h2>'+ring(cats,fmt(out),'Összes kiadás',true)+'</div></div>'
+  syncOverviewControls();
+  const series=dashboardMonths(transactions,month,ownCost);
+  $('dashboardContent').innerHTML=overviewCards(series,inc,out,net,rate,cats,assets,profile)
     + annualCard(month,ownCost,transactions,profile)
     + comparisonCard(month,ownCost,transactions);
   bindExpenseDetails(cats, out);
+  dashboardHistory(profile);
 
   const visibleTransactions = ownCost ? purchaseList(rows, profile)
     : profileRows(state.transactions, profile).filter(t => t.date.startsWith(month + '-'))
