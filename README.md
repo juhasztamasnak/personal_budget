@@ -1,5 +1,7 @@
 # NOCTIS – Personal Finance
 
+[Terv](ROADMAP.md) · [Változások](CHANGELOG.md) · [Felépítés](docs/architecture.md) · [Tesztek](docs/testing.md) · [Kiadás](docs/release.md)
+
 Magyar nyelvű pénzügyi dashboard HUF-alapú tranzakciók és megtakarítások nyilvántartására.
 
 ## Indítás Windows alatt

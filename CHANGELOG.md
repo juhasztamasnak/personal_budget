@@ -1,0 +1,12 @@
+# personal_budget – változásnapló
+
+## Fejlesztés alatt
+
+- A README összeköti a döntéseket, a tesztleírást és a kiadási ellenőrzést.
+- Helyi csomagellenőrzés és automatikus tesztfolyamat. Nincs automatikus közzététel.
+
+## Kiindulási állapot
+
+[Sprint 12 – modulokra bontás és regressziós tesztek](https://github.com/juhasztamasnak/personal_budget/commit/23eb92bbcc0a6d99be5ddbebc7c60b2d24ed7e13)
+
+A korábbi részletek a [README](README.md) fájlban maradtak.
