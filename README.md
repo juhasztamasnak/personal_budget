@@ -164,3 +164,15 @@ py -3 server.py serve --rows --open-browser
 A próba külön porton nyílik meg, N01 jelöléssel. Első indításkor ellenőrzött mentést készít a data/noctis.db fájlról (ha nincs ilyen, üres mintából indul). A mentés a backups/before-rows mappába kerül. Az új data/noctis-rows.db fájlt csak egyszer hozza létre. A következő indítás a saját változtatásait folytatja. A két adatbázis között nincs automatikus szinkron. A próbában kizárólag tesztadatokkal dolgozz. Az eredeti működéshez állítsd le a próbát és indítsd a Start.bat fájlt. A próbaverzió mentései a backups/rows mappában maradnak, az eredeti indítóval nem kompatibilisek.
 
 Az első betöltés teljes állapotot ad. Mentéskor a böngésző az előző állapothoz képest módosult sorokat és listahosszakat küldi. A meglévő tranzakció egyedi szerkesztése közvetlenül egy sort frissít. Összetett mentésnél a szerver azonos revízióból indul, a teljes eredményt validálja és csak a változásokat írja. Törlés vagy sorrendcsere több sort érinthet. A böngésző még összehasonlítja a teljes listát. Ez a próba nem állítja át az éles rendszert.
+
+## Sprint 15 – Mentések és visszaállítás (N02)
+
+A **Biztonsági másolat** továbbra is egy kattintással ment. A **Mentések és visszaállítás** a megnyitott adatbázishoz tartozó helyi másolatokat mutatja dátummal, típussal és mérettel. Az eredeti és a `--rows` próba mentései külön maradnak.
+
+1. Fejezd be a szerkesztést és az importot, zárd be a többi lapot. Válassz egy mentést.
+2. Az **Ellenőrzés és előnézet** megmutatja a tranzakciók és megtakarítások darabszámát és az előzmény napjainak számát. Sérült másolat esetén válassz másikat.
+3. A megerősítés mindkét profilra vonatkozik. A program előbb külön mentést készít a jelenlegi állapotról, majd egyetlen adatbázis-műveletben állítja vissza a kiválasztott állapotot. Ha közben változott az adatverzió, frissíts és kezdd újra. Visszavonáshoz válaszd a „Visszaállítás előtti” példányt.
+
+Az automatikus mentés már használt adatbázis indításakor és változás után szabályos kilépéskor készül. Alapból minden mentés megmarad. Az opcionális 5, 10, 30 vagy 60 darabos korlát a következő ellenőrzött automatikus mentésnél érvényesül. Csak az új rendszer által automatikusként jelölt, érvényes példányok törölhetők. A régi, kézi és visszaállítás előtti másolatok megmaradnak. Az új mentésekhez SHA-256 ellenőrzőösszeg készül. A korábbiaknál az adatbázis és az alkalmazás adatainak ellenőrzése elérhető.
+
+A helyi mentéseket külön adathordozóra is érdemes másolni a teljes mentési mappával együtt. A felület működő adatbázist igényel. Sérült fájlt nem javít.

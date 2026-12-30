@@ -86,6 +86,18 @@ class Rows(unittest.TestCase):
                 self.assertEqual(call("PUT","/api/state",change)[0],409)
                 self.assertEqual(call("GET","/api/state")[1]["state"]["receipts"],[])
                 self.assertEqual(call("POST","/api/backup")[0],200)
+                def recover(**data):
+                    return call("POST","/api/recovery",data)
+                status,listing = recover(action="list")
+                self.assertEqual(status,200)
+                name=listing["items"][0]["id"]
+                status,detail=recover(action="preview",id=name)
+                self.assertEqual(status,200)
+                req=dict(action="restore",id=name,token=detail["token"],confirm=True,revision=2)
+                self.assertEqual(recover(**dict(req,confirm=False))[0],400)
+                self.assertEqual(recover(**req)[0],200)
+                self.assertEqual(recover(**req)[0],409)
+                self.assertEqual(call("GET","/api/state")[1]["revision"],3)
             finally:
                 srv.shutdown()
                 worker.join()

@@ -605,3 +605,9 @@ header .row {
 main:has(#food:not([hidden])) header label:has(#profile),main:has(#food:not([hidden])) #add {
   display:none;
 }
+
+#restoreDialog select {width:100%;margin:8px 0;max-width:100%}
+#restoreDialog button {margin:6px 0}
+#restoreConfirm {background:#9e394a;color:white}
+#restoreDialog [hidden] {display:none}
+#restoreInfo {white-space:pre-line}

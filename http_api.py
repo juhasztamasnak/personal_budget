@@ -4,6 +4,7 @@ import json
 import socket
 import sqlite3
 import row_store
+import recovery
 import threading
 
 from categories import with_categories
@@ -121,6 +122,27 @@ class Handler(BaseHTTPRequestHandler):
         self.write_state("/api/state")
 
     def do_POST(self):
+        if self.path == "/api/recovery":
+            if not self.allowed():
+                return
+            if self.headers.get_content_type() != "application/json":
+                self.reject_before_body(415, "JSON szükséges.")
+                return
+            try:
+                request = json.loads(self.read_body())
+                with self.server.write_lock:
+                    if self.server.stopping:
+                        raise Conflict()
+                    result = recovery.recover(self.server, request)
+            except RequestRejected:
+                return
+            except Conflict:
+                self.send_json(409, {"error": "Az adatok megváltoztak. Töltsd újra az oldalt."})
+            except recovery.BAD:
+                self.send_json(400, {"error": "A művelet sikertelen. Ellenőrizd a tárhelyet vagy válassz másik mentést. Az adatok nem változtak."})
+            else:
+                self.send_json(200, result)
+            return
         if self.path == "/api/savings-history":
             if not self.allowed():
                 return
@@ -200,6 +222,8 @@ class Handler(BaseHTTPRequestHandler):
                     path = backup(server.database, server.backup_dir)
                     server.backed_up_revision = self.read_budget(path)["revision"]
                     server.history_dirty = False
+                    if stopping:
+                        recovery.mark_automatic(path, getattr(server, "rows", False))
             except (OSError, sqlite3.Error, ValueError):
                 self.send_json(500, {"error": "A biztonsági másolat készítése sikertelen. Ellenőrizd a tárhelyet és a backups mappa írhatóságát, majd próbáld újra."})
                 return

@@ -2,10 +2,19 @@
 from contextlib import closing
 from pathlib import Path
 import sqlite3
+from hashlib import sha256
 import tempfile
 
 from config import ROOT
 from database import connect
+
+
+def digest(path):
+    h = sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda:f.read(1024*1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def backup(path, directory):
@@ -18,9 +27,11 @@ def backup(path, directory):
             if target.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
                 raise ValueError("A mentés ellenőrzése sikertelen.")
         result = destination / "noctis.db"
+        (destination/"checksum").write_text(digest(partial), encoding="ascii")
         partial.replace(result)
         return result
     except Exception:
+        (destination/"checksum").unlink(missing_ok=True)
         partial.unlink(missing_ok=True)
         destination.rmdir()
         raise

@@ -80,7 +80,7 @@ async function load(){
     document.body.prepend(label);
   }
   locked=false;
-  $('backupButton').disabled=$('exitButton').disabled=false;
+  $('historyButton').disabled=$('backupButton').disabled=$('exitButton').disabled=false;
   status('');
   refreshSavingsHistory();
 }

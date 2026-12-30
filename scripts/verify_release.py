@@ -46,7 +46,7 @@ def release_files():
     for src in re.findall(r"""<(?:script|link)\b[^>]*?\b(?:src|href)=["']([^"']+)""", page,re.I):
         if not src.startswith(('http:', 'https:', 'data:', '//', '#')):
             files.add(Path(src.split('?')[0].lstrip('/')).as_posix())
-    files.update('Start.bat categories.py cib_import.py config.py database.py db_backup.py http_api.py market_prices.py row_store.py row_schema.py server.py splitwise_import.py validation.py schema.sql'.split())
+    files.update('Start.bat categories.py cib_import.py config.py database.py db_backup.py recovery.py http_api.py market_prices.py row_store.py row_schema.py server.py splitwise_import.py validation.py schema.sql'.split())
     files.update(p for p in tracked if p.startswith('vendor/') and (p.endswith('.py') or Path(p).name.upper().startswith(('LICENSE','COPYING'))))
     files.add('vendor/xlrd/__init__.py')
     missing = files - tracked

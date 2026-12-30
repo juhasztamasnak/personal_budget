@@ -5,6 +5,7 @@ from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
 import row_store
+from recovery import mark_automatic
 import webbrowser
 
 from config import DATABASE, DEFAULT_PORT, ROOT
@@ -64,6 +65,7 @@ def main():
                 initial_revision = reader(path)["revision"]
                 if initial_revision:
                     copy = backup(path, server.backup_dir) if rows else automatic_backup(DATABASE)
+                    mark_automatic(copy, rows)
                     if copy:
                         server.backed_up_revision = reader(copy)["revision"]
                 url = f"http://127.0.0.1:{server.server_port}/"
@@ -79,10 +81,8 @@ def main():
                     server.serve_forever()
                 except KeyboardInterrupt:
                     if reader(path)["revision"] != server.backed_up_revision or server.history_dirty:
-                        if rows:
-                            backup(path,server.backup_dir)
-                        else:
-                            automatic_backup(DATABASE)
+                        copy = backup(path,server.backup_dir) if rows else automatic_backup(DATABASE)
+                        mark_automatic(copy, rows)
     except Conflict:
         parser.exit(1, "Az adatbázist már használták. Az import nem ír felül adatokat.\n")
     except (OSError, sqlite3.Error, ValueError) as error:
