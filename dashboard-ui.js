@@ -107,7 +107,7 @@ document.addEventListener('click',event=>{
   }
   render();
 });
-function txTable(items,actions=false){const linked=new Map((state.bankRows||[]).map(r=>[r.transactionId,r]));return items.length?(actions?pickButton('transactions','Kijelöltek törlése'):'')+'<div class="tablewrap"><table><thead><tr>'+(actions?'<th>'+pickBox('transactions')+'</th>':'')+'<th>Dátum</th><th>Megnevezés</th><th>Szolgáltató / partner</th><th>Megjegyzés</th><th>Kategória</th><th>Összeg</th>'+(actions?'<th>Művelet</th>':'')+'</tr></thead><tbody>'+items.map(t=>'<tr>'+(actions?'<td>'+pickBox('transactions',t)+'</td>':'')+'<td>'+esc(t.date)+'</td><td>'+esc(t.description)+' <small>'+esc(t.origin || (linked.has(t.id)?(linked.get(t.id).decision==='existing'?'Kézi + CIB':'CIB'):'Kézi'))+'</small>'+($('profile').value==='both'?' <small>('+ownerName(t)+')</small>':'')+(t.allocation?' <small>('+esc(t.allocation.start)+' · '+t.allocation.months+' hó)</small>':'')+'</td><td>'+esc(linked.has(t.id)?bankProvider(linked.get(t.id)):'')+'</td><td>'+esc(linked.get(t.id)?.note??t.note??'')+'</td><td>'+esc(categoryLabel(categoryMap.get(t.categoryId)))+'</td><td class="'+(t.type==='income'?'positive':'negative')+'">'+(t.type==='income'?'+':'−')+fmt(t.amount)+'</td>'+(actions && t.virtual?'<td>Splitwise-import</td>':actions?'<td><div class="actions"><button data-edit="'+esc(t.id)+'">Szerkesztés</button><button data-delete="'+esc(t.id)+'">Törlés</button></div></td>':'')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">Nincs tranzakció ebben az időszakban.</div>'}
+function txTable(items,actions=false){const linked=new Map((state.bankRows||[]).map(r=>[r.transactionId,r]));return items.length?(actions?pickButton('transactions','Kijelöltek törlése'):'')+'<div class="tablewrap"><table><thead><tr>'+(actions?'<th>'+pickBox('transactions')+'</th>':'')+'<th>Dátum</th><th>Megnevezés</th><th>Szolgáltató / partner</th><th>Megjegyzés</th><th>Kategória</th><th>Összeg</th>'+(actions?'<th>Művelet</th>':'')+'</tr></thead><tbody>'+items.map(t=>'<tr>'+(actions?'<td>'+pickBox('transactions',t)+'</td>':'')+'<td>'+esc(t.date)+'</td><td>'+esc(t.description)+' <small>'+esc(t.origin || (linked.has(t.id)?(linked.get(t.id).decision==='existing'?'Kézi + CIB':'CIB'):'Kézi'))+'</small>'+($('profile').value==='both'?' <small>('+ownerName(t)+')</small>':'')+(t.allocation?' <small>('+esc(t.allocation.start)+' · '+t.allocation.months+' hó)</small>':'')+'</td><td>'+esc(linked.has(t.id)?bankProvider(linked.get(t.id)):'')+'</td><td>'+esc(linked.get(t.id)?.note??t.note??'')+'</td><td>'+esc(categoryLabel(categoryMap.get(t.categoryId)))+'</td><td class="'+(t.type==='income'?'positive':'negative')+'">'+(t.type==='income'?'+':'−')+fmt(t.amount)+'</td>'+(actions && t.virtual?'<td>Splitwise-import</td>':actions?'<td><div class="actions">'+(t.type==='expense'?subscriptionButton(t):'')+'<button data-edit="'+esc(t.id)+'">Szerkesztés</button><button data-delete="'+esc(t.id)+'">Törlés</button></div></td>':'')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">Nincs tranzakció ebben az időszakban.</div>'}
 function cumulativeSavingsChart(recorded, forecast) {
   const monthly = new Map(recorded.map(p => [p.m,p.saving]));
   // The forecast already includes any amounts recorded in the same month.
@@ -252,7 +252,7 @@ function render() {
   const visibleTransactions = ownCost ? purchaseList(rows, profile)
     : profileRows(state.transactions, profile).filter(t => t.date.startsWith(month + '-'))
       .sort((a, b) => b.date.localeCompare(a.date));
-  $('transactions').innerHTML = monthlyPanel(profile,month) + '<div class="card"><div class="row"><h2>Tranzakciók</h2>' +
+  $('transactions').innerHTML = subscriptionPanel(profile) + monthlyPanel(profile,month) + '<div class="card"><div class="row"><h2>Tranzakciók</h2>' +
     '<button id="backup">Teljes JSON-mentés</button></div>' + txTable(visibleTransactions, true) + '</div>';
   renderSavings(assets, profile);
 }
@@ -266,7 +266,8 @@ function monthlyPanel(profile,month) {
     const action = (value,label) => '<button type="button" data-monthly="'+value+'" data-anchor="'+esc(anchor.id)+'">'+label+'</button>';
     const controls = decision==='pending'
       ? action('confirmed','Megerősítem')+action('dismissed','Elvetem')
-      : (decision==='confirmed'?'Megerősítve':'Elvetve')+action('undo','Visszavonás');
+      : (decision==='confirmed'?'Megerősítve':'Elvetve')+action('undo','Visszavonás')+
+        (decision==='confirmed' && row.type==='expense'?subscriptionButton(row):'');
     return '<div class="monthly-item"><div><strong>'+esc(row.description)+'</strong><div class="muted">'+
       ownerName(row)+' · '+(row.type==='income'?'Bevétel':'Kiadás')+' · '+esc(row.category)+'</div>'+
       '<details><summary>'+series.length+' havi tétel · legutóbb '+fmt(row.amount)+'</summary>'+
@@ -290,4 +291,55 @@ document.addEventListener('click',event=>{
     return next;
   });
   commit({...state,transactions});
+});
+
+function subscriptionButton(row,label='Előfizetés') {
+  if (row.date>today()) return '';
+  return '<button data-subscription="'+esc(row.id)+'">'+label+'</button>';
+}
+function subscriptionPanel(profile) {
+  const {items,monthly,annual} = subscriptions(profileRows(state.transactions,profile),today());
+  if (!items.length) return '<div class="card sub-review"><h2>Előfizetések</h2>'+
+    '<p class="muted">A követéshez válaszd az Előfizetés gombot egy kiadás mellett, majd add meg a díjfizetés gyakoriságát.</p></div>';
+  const entries = items.map(({anchor,latest,change,previous,due,overdue})=>{
+    const delta = change ? '<div class="'+(change>0?'negative':'positive')+'">'+
+      (change>0?'Drágult':'Olcsóbb lett')+' · '+fmt(previous.amount)+' → '+fmt(latest.amount)+
+      ' ('+(change>0?'+':'')+fmt(change)+')</div>' : '';
+    const renewal = !due ? '' : overdue
+      ? '<span class="negative">Ellenőrizd a terhelést · '+due+'</span>'
+      : 'Várható megújítás · '+due;
+    return '<div class="monthly-item"><div><strong>'+esc(anchor.description)+'</strong>'+
+      '<div class="muted">'+ownerName(anchor)+' · '+esc(anchor.category)+' · '+esc(latest.date)+'</div>'+delta+
+      '<div>'+renewal+'</div></div><div class="row"><strong>'+fmt(latest.amount)+
+      (anchor.subscription==='annual'?' / év':' / hó')+'</strong>'+subscriptionButton(anchor,'Kezelés')+'</div></div>';
+  }).join('');
+  return '<section class="card sub-review"><h2>Előfizetések</h2>'+
+    '<div class="sub-totals"><div>Havi átlag<strong>'+fmt(monthly)+'</strong></div>'+
+    '<div>Éves teher<strong>'+fmt(annual)+'</strong></div></div>'+
+    '<p class="muted">A mai állapot az utolsó ismert díjakkal, a kiválasztott hónaptól függetlenül. A hiányzó vagy bizonytalan terheléseknél a korábbi díjjal számolunk.</p>'+entries+'</section>';
+}
+const subDialog = $('subscriptionDialog');
+document.addEventListener('click',async event=>{
+  const button = event.target.closest?.('[data-subscription],[data-cycle]');
+  if (!button || locked || saving) return;
+  const {subscription,cycle} = button.dataset;
+  const anchor = state.transactions.find(row=>row.id===(subscription ?? subDialog.dataset.anchor));
+  if (!anchor || anchor.type!=='expense') return;
+  const key = monthlyKey(anchor);
+  if (!cycle) {
+    subDialog.dataset.anchor=anchor.id;
+    $('subscriptionName').textContent=[ownerName(anchor),anchor.description,anchor.date,fmt(anchor.amount)].join(' · ');
+    subDialog.querySelector('[data-cycle="off"]').hidden=!state.transactions.some(t=>t.subscription && monthlyKey(t)===key);
+    subDialog.showModal();
+    return;
+  }
+  if (!subDialog.open) return;
+  const transactions = state.transactions.map(row=>{
+    if (row.id===anchor.id && cycle!=='off') return {...row,subscription:cycle};
+    if (!row.subscription || monthlyKey(row)!==key) return row;
+    const next={...row};
+    delete next.subscription;
+    return next;
+  });
+  if (await commit({...state,transactions})) subDialog.close();
 });

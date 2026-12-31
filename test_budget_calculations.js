@@ -101,3 +101,26 @@ assert.equal(findBills(bills)[0].anchor.id,findBills(bills,'2027-01')[0].anchor.
 bills[2].monthlyReview='dismissed';
 assert.equal(findBills(bills)[0].decision,'dismissed');
 console.log('N04 monthly series tests passed');
+
+const {subscriptions}=vm.runInContext('({subscriptions})',context);
+const fee = {owner:'tomi',id:'a',type:'expense',description:'Gym',category:'Sports',amount:1000,date:'2027-01-31',subscription:'monthly'};
+const yearFee = {...fee,owner:'timi',id:'b',amount:12001,subscription:'annual'};
+const feb = {...fee,id:'c',date:'2027-02-28',amount:1150};
+delete feb.subscription;
+const asOf = '2027-03-01';
+const pair = subscriptions([yearFee,fee,feb],asOf);
+assert.equal(pair.annual,25801);
+assert.equal(pair.monthly,25801/12);
+assert.equal(pair.items[0].change,150);
+assert.equal(pair.items[0].due,'2027-03-31');
+assert.equal(pair.items[1].due,'2028-01-31');
+assert.equal(subscriptions([fee],asOf).items[0].overdue,true);
+assert.equal(subscriptions([fee,feb,{...feb,id:'d'}],asOf).items[0].latest.id,'a');
+assert.equal(subscriptions([fee,feb],'2027-02-27').items[0].due,'2027-02-28');
+assert.equal(subscriptions([fee,{...feb,amount:990}],asOf).items[0].change,-10);
+assert.equal(subscriptions([{...yearFee,date:'2028-02-29'}],'2028-03-01').items[0].due,'2029-02-28');
+assert.equal(subscriptions([fee,{...feb,subscription:'monthly'}],asOf).annual,13800);
+assert.equal(subscriptions([feb,{...fee,type:'income'},{...fee,virtual:true}],asOf).annual,0);
+assert.equal(subscriptions([fee,{...feb,owner:'timi'}],asOf).annual,12000);
+assert.equal(subscriptions([fee,{...feb,date:'2027-03-31'}],'2027-04-01').annual,12000);
+console.log('N05 subscription tests passed');

@@ -37,6 +37,23 @@ class NoctisTest(unittest.TestCase):
         self.root = Path(directory.name).resolve()
         self.db = self.root / "noctis.db"
 
+    def test_subscription_round_trip(self):
+        state = with_categories(EXAMPLE)
+        initialize(self.db)
+        row = state["transactions"][0]
+        for i, cycle in enumerate(("monthly", "annual")):
+            row["subscription"] = cycle
+            save_state(self.db, i, state)
+            self.assertEqual(read_state(self.db)["state"], state)
+        for cycle in ("weekly", False, None):
+            row["subscription"] = cycle
+            with self.assertRaises(ValueError):
+                save_state(self.db, 2, state)
+        row["subscription"] = "monthly"
+        row["type"] = "income"
+        with self.assertRaises(ValueError):
+            save_state(self.db, 2, state)
+
     def test_monthly_review_round_trip(self):
         state = with_categories(EXAMPLE)
         initialize(self.db)

@@ -191,3 +191,49 @@ function monthlySeries(rows, month) {
   }
   return result;
 }
+
+// Estimate the billing date from the original day, including short months.
+function billingDate(index, day) {
+  const month = monthLabel(index), year = Math.floor(index/12);
+  const leap = year%4===0 && (year%100!==0 || year%400===0);
+  const limit = [31,leap?29:28,31,30,31,30,31,31,30,31,30,31][index%12];
+  return month+'-'+String(Math.min(day,limit)).padStart(2,'0');
+}
+function subscriptions(rows, asOf) {
+  const tracked = new Map();
+  for (const row of rows) {
+    if (!row.subscription || row.virtual || row.type!=='expense' || row.date>asOf) continue;
+    const key = monthlyKey(row);
+    if (!tracked.has(key) || tracked.get(key).anchor.date<row.date) {
+      tracked.set(key,{anchor:row,charges:new Map()});
+    }
+  }
+  for (const row of rows) {
+    if (row.virtual || row.type!=='expense' || row.date>asOf || !row.description) continue;
+    const group = tracked.get(monthlyKey(row));
+    if (!group) continue;
+    const index = monthIndex(row.date.slice(0,7));
+    const {charges,anchor} = group;
+    if (Math.abs(Number(anchor.date.slice(-2))-Number(row.date.slice(-2)))>5) continue;
+    charges.set(index,charges.has(index)?null:row);
+  }
+  let annualCents = 0;
+  const items = [];
+  for (const {anchor,charges} of tracked.values()) {
+    const interval = anchor.subscription==='annual'?12:1;
+    const start = monthIndex(anchor.date.slice(0,7));
+    let index = start, latest = anchor, previous = charges.get(start-interval);
+    // Stop at a missing or ambiguous period instead of guessing across gaps.
+    while (charges.get(index+interval)) {
+      index += interval;
+      previous = latest;
+      latest = charges.get(index);
+    }
+    const change = previous ? (Math.round(latest.amount*100)-Math.round(previous.amount*100))/100 : null;
+    const due = index+interval<120000 ? billingDate(index+interval,Number(anchor.date.slice(-2))) : null;
+    annualCents += Math.round(latest.amount*100)*(12/interval);
+    items.push({anchor,latest,change,previous,due,overdue:!!due && due<asOf});
+  }
+  items.sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'));
+  return {items,annual:annualCents/100,monthly:annualCents/1200};
+}

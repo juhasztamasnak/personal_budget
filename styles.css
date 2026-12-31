@@ -693,3 +693,11 @@ main:has(#dashboard[hidden]):not(:has(#transactions:not([hidden]))) .period{disp
 .monthly-item>div{min-width:0}
 .monthly-item .row{flex-wrap:wrap}
 .monthly-item [data-monthly=confirmed]{color:#65dfba}
+
+.sub-review{margin-bottom:16px}
+.sub-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
+.sub-totals>div{background:#a78bfa12;border:1px solid #a78bfa38;border-radius:14px;padding:14px;color:#c1bde0}
+.sub-totals strong{display:block;color:#f5f2ff;font-size:clamp(20px,2vw,28px);margin-top:5px;overflow-wrap:anywhere}
+.sub-review .monthly-item{line-height:1.55}
+#subscriptionDialog{max-width:min(440px,94vw);overflow-wrap:anywhere}
+#subscriptionDialog .row{flex-wrap:wrap}

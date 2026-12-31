@@ -1,6 +1,7 @@
 # personal_budget – változásnapló
 
 ## Fejlesztés alatt
+- N05 Külön jelölhető havi és éves előfizetések, évesített költség, díjváltozás és becsült megújítás a Tranzakciók között.
 - N04 A Tranzakciók nézetben a havi sorozatok megerősíthetők, elvethetők és a döntés visszavonható.
 - N03 Új pénzügyi áttekintés hat havi összehasonlítással, kategóriabontással, eszközértékkel és helyi összefoglalóval.
 - N02 Mentési előzmények, ellenőrzött előnézet, visszaállítás előtti másolat és választható megőrzési korlát mindkét tárolási módhoz.
