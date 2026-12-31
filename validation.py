@@ -70,6 +70,10 @@ def validate(state):
                 raise ValueError("Érvénytelen vagy ismétlődő tétel a mentésben.")
             if date.fromisoformat(row["date"]).isoformat() != row["date"]:
                 raise ValueError("Érvénytelen dátum a mentésben.")
+            if "monthlyReview" in row and (
+                collection != "transactions" or row["monthlyReview"] not in ("confirmed", "dismissed")
+            ):
+                raise ValueError("Érvénytelen ismétlődési döntés.")
             if "allocation" in row:
                 allocation = row["allocation"]
                 if (collection != "transactions" or row["type"] != "expense"

@@ -37,6 +37,17 @@ class NoctisTest(unittest.TestCase):
         self.root = Path(directory.name).resolve()
         self.db = self.root / "noctis.db"
 
+    def test_monthly_review_round_trip(self):
+        state = with_categories(EXAMPLE)
+        initialize(self.db)
+        for i, decision in enumerate(("confirmed", "dismissed")):
+            state["transactions"][0]["monthlyReview"] = decision
+            save_state(self.db, i, state)
+            self.assertEqual(read_state(self.db)["state"], state)
+        state["transactions"][0]["monthlyReview"] = "automatic"
+        with self.assertRaises(ValueError):
+            save_state(self.db, 2, state)
+
     def test_allocation_round_trip_and_validation(self):
         state = with_categories(EXAMPLE)
         row = state["transactions"][0]

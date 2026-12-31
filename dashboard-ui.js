@@ -252,7 +252,42 @@ function render() {
   const visibleTransactions = ownCost ? purchaseList(rows, profile)
     : profileRows(state.transactions, profile).filter(t => t.date.startsWith(month + '-'))
       .sort((a, b) => b.date.localeCompare(a.date));
-  $('transactions').innerHTML = '<div class="card"><div class="row"><h2>Tranzakciók</h2>' +
+  $('transactions').innerHTML = monthlyPanel(profile,month) + '<div class="card"><div class="row"><h2>Tranzakciók</h2>' +
     '<button id="backup">Teljes JSON-mentés</button></div>' + txTable(visibleTransactions, true) + '</div>';
   renderSavings(assets, profile);
 }
+
+function monthlyPanel(profile,month) {
+  const groups = monthlySeries(profileRows(state.transactions,profile),month);
+  if (!groups.length) return '';
+  const count = status => groups.filter(g=>g.decision===status).length;
+  function item({series,anchor,decision}) {
+    const row = series[0];
+    const action = (value,label) => '<button type="button" data-monthly="'+value+'" data-anchor="'+esc(anchor.id)+'">'+label+'</button>';
+    const controls = decision==='pending'
+      ? action('confirmed','Megerősítem')+action('dismissed','Elvetem')
+      : (decision==='confirmed'?'Megerősítve':'Elvetve')+action('undo','Visszavonás');
+    return '<div class="monthly-item"><div><strong>'+esc(row.description)+'</strong><div class="muted">'+
+      ownerName(row)+' · '+(row.type==='income'?'Bevétel':'Kiadás')+' · '+esc(row.category)+'</div>'+
+      '<details><summary>'+series.length+' havi tétel · legutóbb '+fmt(row.amount)+'</summary>'+
+      series.map(t=>'<div>'+esc(t.date)+' · '+fmt(t.amount)+'</div>').join('')+'</details></div>'+
+      '<div class="row">'+controls+'</div></div>';
+  }
+  const list = status => groups.filter(g=>g.decision===status).map(item).join('');
+  return '<section class="card monthly-review"><h2>Havi ismétlődések</h2><p class="muted">'+
+    'Legalább három egymást követő hónapban hasonló napon és összeggel könyvelt tételek. A megerősítés nem hoz létre új tranzakciót.</p>'+
+    list('pending')+list('confirmed')+(count('dismissed')?'<details><summary>Elvetett javaslatok ('+count('dismissed')+')</summary>'+list('dismissed')+'</details>':'')+'</section>';
+}
+document.addEventListener('click',event=>{
+  const button = event.target.closest?.('[data-monthly]');
+  if (!button || locked || saving) return;
+  const {monthly,anchor} = button.dataset;
+  const transactions = state.transactions.map(row=>{
+    if (row.id!==anchor) return row;
+    const next = {...row};
+    if (monthly==='undo') delete next.monthlyReview;
+    else next.monthlyReview = monthly;
+    return next;
+  });
+  commit({...state,transactions});
+});

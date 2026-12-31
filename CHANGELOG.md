@@ -1,6 +1,7 @@
 # personal_budget – változásnapló
 
 ## Fejlesztés alatt
+- N04 A Tranzakciók nézetben a havi sorozatok megerősíthetők, elvethetők és a döntés visszavonható.
 - N03 Új pénzügyi áttekintés hat havi összehasonlítással, kategóriabontással, eszközértékkel és helyi összefoglalóval.
 - N02 Mentési előzmények, ellenőrzött előnézet, visszaállítás előtti másolat és választható megőrzési korlát mindkét tárolási módhoz.
 - N01 Külön indítható soralapú tárolás, revízióvédett részleges mentés és helyi HTTP-tesztek.

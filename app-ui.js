@@ -81,6 +81,11 @@ async function saveTransaction() {
   }
   row.categoryId = row.category;
   row.category = categoryMap.get(row.categoryId).name;
+  const previous = state.transactions.find(t => t.id === row.id);
+  if (previous?.monthlyReview && monthlyKey(previous) === monthlyKey(row)
+      && previous.date === row.date && previous.amount === row.amount) {
+    row.monthlyReview = previous.monthlyReview;
+  }
   const next = {
     ...state,
     transactions: [...state.transactions.filter(t => t.id !== row.id), row],

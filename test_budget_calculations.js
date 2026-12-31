@@ -81,3 +81,23 @@ assert.equal(cashSeries[4].expense,101);
 assert.equal(cashSeries[5].expense,0);
 assert.deepEqual(plain(dashboardMonths([], '', false)),[]);
 console.log('N03: month boundaries, allocation and empty periods passed.');
+
+const {monthlySeries}=vm.runInContext('({monthlySeries})',context);
+const bills=['2026-11-30','2026-12-31','2027-01-31','2027-02-28'].map((date,i)=>({
+  id:String(i),date,description:i?'Havi  díj':' havi DÍJ ',category:'Internet',owner:'tomi',type:'expense',amount:1000+i*30
+}));
+const findBills=(rows,month='2027-02')=>plain(monthlySeries(rows,month));
+assert.equal(findBills(bills)[0].series.length,4);
+assert.equal(findBills(bills,'2026-12').length,0);
+assert.equal(findBills(bills,'2027-04').length,0);
+assert.equal(findBills(bills.slice(1),'2027-03')[0].series.length,3);
+assert.equal(findBills([bills[0],...bills.slice(2)]).length,0);
+assert.equal(findBills([...bills,bills[2]]).length,0);
+for (const patch of [{date:'2027-01-03'},{amount:1300},{type:'income'},{owner:'timi'},{category:'Más'},{virtual:true}]) {
+  assert.equal(findBills(bills.map((t,i)=>i===2?{...t,...patch}:t)).length,0);
+}
+assert.equal(findBills([...bills,...bills.map(t=>({...t,owner:'timi'}))]).length,2);
+assert.equal(findBills(bills)[0].anchor.id,findBills(bills,'2027-01')[0].anchor.id);
+bills[2].monthlyReview='dismissed';
+assert.equal(findBills(bills)[0].decision,'dismissed');
+console.log('N04 monthly series tests passed');

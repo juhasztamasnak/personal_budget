@@ -153,3 +153,41 @@ function dashboardMonths(transactions, month, allocated) {
   }
   return months;
 }
+
+// Only booked rows, never projections, allocated months or virtual Splitwise entries.
+function monthlyKey(row) {
+  return JSON.stringify([ownerOf(row), row.type, row.categoryId || row.category,
+    row.description.trim().replace(/\s+/gu, ' ').toLocaleLowerCase('hu')]);
+}
+function monthlySeries(rows, month) {
+  const end = monthIndex(month), groups = new Map(), result = [];
+  for (const row of rows) {
+    if (row.virtual || !row.description?.trim()) continue;
+    const index = monthIndex(row.date.slice(0,7));
+    if (index > end) continue;
+    const key = monthlyKey(row);
+    if (!groups.has(key)) groups.set(key, new Map());
+    const months = groups.get(key);
+    // Multiple matches in a month are ambiguous, e.g. regular supermarket purchases.
+    months.set(index, months.has(index) ? null : row);
+  }
+  for (const months of groups.values()) {
+    const last = months.has(end) ? end : end - 1;
+    const series = [];
+    let low = Infinity, high = 0, firstDay = 32, lastDay = 0;
+    for (let i = last; months.get(i); i--) {
+      const row = months.get(i), day = Number(row.date.slice(-2));
+      low = Math.min(low,row.amount);
+      high = Math.max(high,row.amount);
+      firstDay = Math.min(firstDay,day);
+      lastDay = Math.max(lastDay,day);
+      if (lastDay - firstDay > 5 || high * 100 > low * 110 + 1e-6) break;
+      series.push(row);
+    }
+    if (series.length >= 3) {
+      const anchor = series.find(row => row.monthlyReview) || series[series.length - 3];
+      result.push({series, anchor, decision:anchor.monthlyReview || 'pending'});
+    }
+  }
+  return result;
+}

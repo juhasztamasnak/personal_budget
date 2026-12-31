@@ -686,3 +686,10 @@ main:has(#dashboard[hidden]):not(:has(#transactions:not([hidden]))) .period{disp
   .plot{height:150px;gap:5px}.axis{font-size:9px}.barpair small{font-size:10px}
   #expenseCategories .legend{flex-basis:100%}.two{grid-template-columns:minmax(0,1fr)}
 }
+
+.monthly-review{margin-bottom:16px}
+.monthly-review summary{cursor:pointer;padding:8px 0}
+.monthly-item{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid #879abc40;padding:14px 0;overflow-wrap:anywhere}
+.monthly-item>div{min-width:0}
+.monthly-item .row{flex-wrap:wrap}
+.monthly-item [data-monthly=confirmed]{color:#65dfba}
